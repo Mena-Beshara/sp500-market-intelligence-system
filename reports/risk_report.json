@@ -35,7 +35,7 @@
   },
   "anomaly": {
     "flag": 0,
-    "z_score": null
+    "z_score": 0.7283619783974183
   },
   "validation": {
     "forecast_bias_share": -0.192416235404335,

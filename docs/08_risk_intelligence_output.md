@@ -54,9 +54,10 @@ for nb_key in sorted(metrics.keys()):
       notebook_01: 36 fields
       notebook_02: 7 fields
       notebook_04: 3 fields
-      notebook_05: 22 fields
-      notebook_06: 61 fields
-      notebook_07: 14 fields
+      notebook_05: 31 fields
+      notebook_06: 64 fields
+      notebook_07: 27 fields
+      notebook_08: 28 fields
     
 
 
@@ -195,14 +196,14 @@ print(f'Date range:   {returns.index.min().date()} to {returns.index.max().date(
 
 
 ```python
-# Load anomaly data from Notebook 07
+# Load anomaly data from Notebook 07. The report needs it, so a missing file
+# stops the notebook here.
 anomaly_path = Path('../data/nb07_anomalies.parquet')
-if anomaly_path.exists():
-    anomalies = pd.read_parquet(anomaly_path)
-    print(f'Anomaly data loaded: {len(anomalies):,} rows, columns: {list(anomalies.columns)}')
-else:
-    print('WARNING: nb07_anomalies.parquet not found — anomaly layer will be unavailable')
-    anomalies = None
+if not anomaly_path.exists():
+    raise FileNotFoundError('nb07_anomalies.parquet is missing; run Notebook 07 first')
+
+anomalies = pd.read_parquet(anomaly_path)
+print(f'Anomaly data loaded: {len(anomalies):,} rows, columns: {list(anomalies.columns)}')
 ```
 
     Anomaly data loaded: 6,721 rows, columns: ['log_returns', 'z_garch', 'anomaly_1pct', 'anomaly_5pct', 'cond_vol_ann', 'regime']
@@ -1455,25 +1456,29 @@ itself uses only past information at each step.
 
 
 ```python
-if anomalies is not None and 'std_resid' in anomalies.columns:
-    latest_date = returns.index.max()
-    if latest_date in anomalies.index:
-        today_z = float(anomalies.loc[latest_date, 'std_resid'])
-        today_flag = int(anomalies.loc[latest_date, 'anomaly_flag'])
-        print(f'Anomaly check for {latest_date.date()}:')
-        print(f'  Standardised residual (z-score): {today_z:.3f}')
-        print(f'  Anomaly flag: {today_flag}')
-    else:
-        today_z = np.nan
-        today_flag = 0
-        print(f'{latest_date.date()} not found in anomaly data — no flag available')
-else:
-    today_z = np.nan
-    today_flag = 0
-    print('Anomaly data not loaded — anomaly layer unavailable')
+# Anomaly check for the latest session, read from the columns NB07 writes.
+# The pipeline runs in order, so a missing column or date stops the notebook
+# instead of letting the report state a result no cell produced.
+missing = [col for col in ('z_garch', 'anomaly_1pct') if col not in anomalies.columns]
+if missing:
+    raise KeyError(f'nb07_anomalies.parquet has no column {missing}; rerun Notebook 07')
+
+latest_date = returns.index.max()
+if latest_date not in anomalies.index:
+    raise KeyError(f'{latest_date.date()} is not in nb07_anomalies.parquet; '
+                   'rerun Notebook 07 on the same data as this notebook')
+
+today_z = float(anomalies.loc[latest_date, 'z_garch'])
+today_flag = int(anomalies.loc[latest_date, 'anomaly_1pct'])
+
+print(f'Anomaly check for {latest_date.date()}:')
+print(f'  Standardised residual (z-score): {today_z:.3f}')
+print(f'  Anomaly flag at the 1% level:    {today_flag}')
 ```
 
-    Anomaly data not loaded — anomaly layer unavailable
+    Anomaly check for 2026-09-25:
+      Standardised residual (z-score): 0.728
+      Anomaly flag at the 1% level:    0
     
 
 ## 8. Daily Market Risk Report
@@ -1551,20 +1556,24 @@ regime_multipliers = {
 
 multiplier = regime_multipliers[regime_next]
 
-# Anomaly status string
+# Anomaly status, shown with the 1% cutoffs NB07 used for each tail
+nb07 = metrics['notebook_07']
+cutoff_text = (f"1% cutoffs {nb07['cutoff_99_lower']:+.3f} and "
+               f"{nb07['cutoff_99_upper']:+.3f}")
+
 if today_flag == 1:
-    anomaly_str = f'**Yes** — standardised residual {today_z:.2f}'
+    side = 'fall' if today_z < 0 else 'rise'
+    anomaly_str = f'**Yes**, standardised residual {today_z:+.2f} ({cutoff_text})'
     anomaly_note = (
-        'An anomaly was detected on the most recent trading day. This means '
-        'the observed return was surprising relative to what the model expected '
-        'given the current volatility level. Review the return and any news flow '
-        'before acting on the regime signal.'
+        f"The most recent return was a {side} beyond that tail's cutoff at the 1% level "
+        '(0.5% in each tail), so it surprised the model given the current volatility '
+        'level. Review the return and any news flow before acting on the regime signal.'
     )
 else:
-    anomaly_str = 'No'
+    anomaly_str = f'No, standardised residual {today_z:+.2f} ({cutoff_text})'
     anomaly_note = (
-        'No anomaly detected. The most recent return fell within the range '
-        'the model expected given current volatility conditions.'
+        'The most recent return stayed inside both 1% cutoffs, so the model did '
+        'not find it surprising given the current volatility level.'
     )
 
 # Trend arrows and regime-confidence text for the report
@@ -1839,11 +1848,11 @@ standard deviation and including the fitted daily mean.
 
 |---|---|
 
-| Anomaly detected? | No |
+| Anomaly detected? | No, standardised residual +0.73 (1% cutoffs -3.214 and +2.618) |
 
 
 
-No anomaly detected. The most recent return fell within the range the model expected given current volatility conditions.
+The most recent return stayed inside both 1% cutoffs, so the model did not find it surprising given the current volatility level.
 
 
 
@@ -4426,10 +4435,13 @@ report_data = pd.DataFrame({
     'cond_vol_ann': cond_vol_ann,
 }, index=returns.index)
 
-if anomalies is not None and 'std_resid' in anomalies.columns:
-    report_data = report_data.join(
-        anomalies[['std_resid', 'anomaly_flag']], how='left'
-    )
+# NB07's anomaly columns, under NB07's names. NB07 covers the cleaned file
+# from 2000, so every NB08 day should find a row; stop if one does not.
+report_data = report_data.join(anomalies[['z_garch', 'anomaly_1pct']], how='left')
+unmatched = int(report_data['z_garch'].isna().sum())
+if unmatched:
+    raise ValueError(f'{unmatched} NB08 days have no row in nb07_anomalies.parquet; '
+                     'rerun Notebook 07 on the same data as this notebook')
 
 report_path = Path('../data/nb08_risk_report.parquet')
 report_data.to_parquet(report_path)
@@ -4440,7 +4452,7 @@ print(f'  Columns: {list(report_data.columns)}')
 
     Risk report data exported to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\nb08_risk_report.parquet
       Rows: 6,441
-      Columns: ['regime', 'cond_vol_daily', 'cond_vol_ann']
+      Columns: ['regime', 'cond_vol_daily', 'cond_vol_ann', 'z_garch', 'anomaly_1pct']
     
 
 
@@ -4484,7 +4496,7 @@ report_json = {
     },
     'anomaly': {
         'flag': int(today_flag),
-        'z_score': None if np.isnan(today_z) else float(today_z),
+        'z_score': float(today_z),
     },
     'validation': {
         'forecast_bias_share': float(bias_share),
