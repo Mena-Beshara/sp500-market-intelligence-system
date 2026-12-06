@@ -19,15 +19,15 @@ The work runs across eight sequential Jupyter notebooks, NB01 to NB08, with walk
 | Forecast target | Next-day volatility, scored against the absolute daily log return |
 | Production model | GJR-GARCH(1,1,1) with skewed Student's t innovations, selected by AIC |
 | Evaluation | Walk-forward over the final 252 trading days, refit every 21 days on an expanding window |
-| Status | NB05, NB06 and NB07 run on the skewed model. NB08 still uses the symmetric Student's t and is being updated |
+| Status | NB05, NB06 and NB07 run on the skewed model. NB08 reads NB07's skewed-model anomaly flag but still fits the symmetric Student's t, and is being updated |
 
 ## Current status
 
-The project is closing a change of production model. NB08's VaR backtest rejected the symmetric Student's t model at both the 95% and 99% levels, and in NB05's symmetric fit **49** standardised residuals fell below the lower 0.5% cut-off against **6** above the upper one (binomial p < **0.0001**), so I added a skewed Student's t as a fifth candidate in NB05 and the project's AIC rule selected it. NB05, NB06 and NB07 now run on the skewed model. NB08 does not yet, so its section and the report excerpt below show symmetric-model results, and the BREACH status stands until NB08 computes VaR from the skewed quantiles.
+The project is closing a change of production model. NB08's VaR backtest rejected the symmetric Student's t model at both the 95% and 99% levels, and in NB05's symmetric fit **49** standardised residuals fell below the lower 0.5% cut-off against **6** above the upper one (binomial p < **0.0001**), so I added a skewed Student's t as a fifth candidate in NB05 and the project's AIC rule selected it. NB05, NB06 and NB07 now run on the skewed model. NB08 now reads the anomaly flag NB07 writes from the skewed model, but its own refit and VaR still use the symmetric Student's t, so its section and the report excerpt below show symmetric-model forecasts and VaR, and the BREACH status stands until NB08 computes VaR from the skewed quantiles.
 
 ## What the system produces
 
-NB08 refits the production model on the full sample, classifies the regime and assembles the Daily Market Risk Report, which it exports to [`reports/risk_report.json`](reports/risk_report.json). This excerpt is the last NB08 run, as of 2026-09-25, which still used the symmetric Student's t model:
+NB08 refits the production model on the full sample, classifies the regime and assembles the Daily Market Risk Report, which it exports to [`reports/risk_report.json`](reports/risk_report.json). This excerpt is the last NB08 run, as of 2026-09-25. Its forecast and VaR still come from the symmetric Student's t model, and its anomaly check comes from NB07's skewed model:
 
 ```text
 Daily Market Risk Report, as of 2026-09-25 (excerpt)
@@ -38,13 +38,13 @@ Historical percentile   25th
 Regime                  Calm, less than 0.01 percentage points below the Normal threshold
 Trend                   falling against 1 week ago and 1 month ago
 Daily VaR               0.9772% at 95%, 1.5847% at 99%
-Anomaly check           not run in this execution
+Anomaly check           no flag, standardised residual +0.73 (1% cut-offs -3.214 and +2.618)
 VaR backtest            rejected at 95% and at 99%
 Monitoring status       BREACH
 Allocation multiplier   1.0x (Calm)
 ```
 
-The full report also splits the forecast into its GARCH terms and carries the calibration and monitoring checks. The anomaly flag from NB07 is designed to join it, but that run looked for column names NB07 does not write, so the flag was never read; the fix is part of the NB08 update. The weekly contribution is sized by the regime observed on the previous Friday, so the signal never uses the week it sizes. The investor also records the intended contribution in a decision log before opening the report, which makes the gap between intention and action measurable.
+The full report also splits the forecast into its GARCH terms and carries the calibration and monitoring checks. It also reads NB07's anomaly flag and z-score for the latest session, and stops with an error if NB07's file, a column or the date is missing, rather than publishing a report without the check. The weekly contribution is sized by the regime observed on the previous Friday, so the signal never uses the week it sizes. The investor also records the intended contribution in a decision log before opening the report, which makes the gap between intention and action measurable.
 
 ## How the pipeline fits together
 
@@ -190,7 +190,7 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeou
 
 ## Roadmap
 
-- Finish the skewed Student's t release in NB08: fit the specification NB05 selected, compute VaR from the skewed quantiles, read the anomaly flag NB07 writes, then rerun and refresh the report.
+- Finish the skewed Student's t release in NB08: fit the specification NB05 selected, compute VaR from the skewed quantiles, then rerun and refresh the report.
 - Present the allocation multipliers in NB08 as a fixed policy choice, and relabel or remove the in-sample comparison in section 13.
 - Move reusable logic into a `src/` package (data ingestion and validation, feature engineering, GARCH fitting, regime classification and signal generation) with unit tests in `tests/`.
 - After the core project: the multiplier-schedule backtest in its own notebook, outside the 01 to 08 pipeline, with GARCH parameters and regime cut-offs estimated only from data available at each date.
