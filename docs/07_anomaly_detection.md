@@ -133,8 +133,8 @@ feature file, which starts after the warm-up rows Notebook 03 drops.
     Distribution:      Standardized Skew Student's t   AIC:                           17838.0
     Method:                       Maximum Likelihood   BIC:                           17885.7
                                                        No. Observations:                 6721
-    Date:                           Tue, Nov 10 2026   Df Residuals:                     6720
-    Time:                                   22:58:41   Df Model:                            1
+    Date:                           Sat, Dec 12 2026   Df Residuals:                     6720
+    Time:                                   12:10:05   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1356,10 +1356,10 @@ for k, v in metrics['notebook_07'].items():
     print(f'  {k}: {v}')
 ```
 
-    Anomaly data saved to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\nb07_anomalies.parquet
+    Anomaly data saved to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\nb07_anomalies.parquet
     Shape: (6721, 6)
     
-    Exported notebook_07 metrics to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\locked_metrics.json
+    Exported notebook_07 metrics to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\locked_metrics.json
       dist_used_for_cutoffs: skewt
       shape_used_for_cutoffs: {'eta': 7.4860859169257195, 'lambda': -0.14955043971231133}
       shape_source: notebook_05.garch_shape

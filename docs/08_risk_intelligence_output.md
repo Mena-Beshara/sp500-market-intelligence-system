@@ -54,8 +54,8 @@ for nb_key in sorted(metrics.keys()):
       notebook_01: 36 fields
       notebook_02: 7 fields
       notebook_04: 3 fields
-      notebook_05: 31 fields
-      notebook_06: 64 fields
+      notebook_05: 40 fields
+      notebook_06: 71 fields
       notebook_07: 27 fields
       notebook_08: 28 fields
     
@@ -254,103 +254,174 @@ forecast reflects the most recent observations.
 
 
 ```python
-display(Markdown("""
+# Section 3 introduction, rendered from the Notebook 05 and 06 exports
+nb05 = metrics['notebook_05']
+nb06 = metrics['notebook_06']
+selected_label = nb05['best_label'].replace(' \u2014 ', ' with ')
+n_seeds = len(nb06['seed_list'])
+nb06_threshold = nb06['rmse_material_threshold']
+seeds_beaten = nb06['seeds_beating_garch'] + nb06['mlp_seeds_beating_garch']
 
-Notebook 06 confirmed that GJR-GARCH(1,1,1) with Student's t innovations
+dm_lg, p_lg = nb06['dm_stat_lstm_garch'], nb06['dm_pval_lstm_garch']
+p_lg_text = 'p < 0.0001' if p_lg < 1e-4 else f'p = {p_lg:.4f}'
+if p_lg < 0.05 and dm_lg < 0:
+    dm_garch_sentence = ('A Diebold-Mariano test finds it significantly more '
+                         f'accurate than the primary-seed LSTM ({p_lg_text}).')
+elif p_lg < 0.05:
+    dm_garch_sentence = ('A Diebold-Mariano test finds the primary-seed LSTM '
+                         f'significantly more accurate ({p_lg_text}), so the '
+                         'choice of production model needs review.')
+else:
+    dm_garch_sentence = ('A Diebold-Mariano test cannot separate it from the '
+                         f'primary-seed LSTM ({p_lg_text}).')
 
-remains the production model. Deep learning alternatives (LSTM and MLP)
+if seeds_beaten == 0:
+    networks_text = (
+        f'Notebook 06 then compared it with an LSTM and an MLP on walk-forward '
+        f'RMSE, and neither network beat it by more than {nb06_threshold:.0%} on '
+        f'any of the {n_seeds} seeds. {dm_garch_sentence}')
+else:
+    networks_text = (
+        f'Notebook 06 then compared it with an LSTM and an MLP on walk-forward '
+        f'RMSE, and a network beat it by more than {nb06_threshold:.0%} on at '
+        'least one seed, so the choice of production model needs review before '
+        'this report is used.')
 
-did not improve on it under identical walk-forward evaluation. The model
+display(Markdown(f"""
+Notebook 05 selected {selected_label} as the production model by AIC.
+{networks_text}
 
-is refitted here on the full available sample so the forecast incorporates
-
-the most recent market data.
-
+The report needs that model's conditional volatility series and next-day
+forecast, which Notebook 05 does not export. The cell below therefore refits
+the selected specification on the same {nb05['garch_nobs']:,} returns and
+stops if its parameters differ from the ones Notebook 05 exported.
 """))
 ```
 
 
 
+Notebook 05 selected GJR-GARCH(1,1,1) with skewed Student's t as the production model by AIC.
+Notebook 06 then compared it with an LSTM and an MLP on walk-forward RMSE, and neither network beat it by more than 1% on any of the 3 seeds. A Diebold-Mariano test cannot separate it from the primary-seed LSTM (p = 0.2756).
 
-Notebook 06 confirmed that GJR-GARCH(1,1,1) with Student's t innovations
-
-remains the production model. Deep learning alternatives (LSTM and MLP)
-
-did not improve on it under identical walk-forward evaluation. The model
-
-is refitted here on the full available sample so the forecast incorporates
-
-the most recent market data.
-
+The report needs that model's conditional volatility series and next-day
+forecast, which Notebook 05 does not export. The cell below therefore refits
+the selected specification on the same 6,441 returns and
+stops if its parameters differ from the ones Notebook 05 exported.
 
 
 
 
 ```python
-# Refit GJR-GARCH(1,1,1) — Student's t on the full sample
-returns_pct = returns * 100
+# Refit the specification Notebook 05 selected, on the same returns
+nb05 = metrics['notebook_05']
+garch_dist = nb05['garch_dist']
 
-gjr_spec = arch_model(
-    returns_pct,
-    mean='Constant',
-    vol='GARCH',
-    p=1, o=1, q=1,
-    dist='t'
-)
+# The GJR orders are typed below, so stop if NB05 selected another model.
+assert nb05['best_label'].startswith('GJR-GARCH(1,1,1)'), (
+    f"NB05 selected {nb05['best_label']}; update the orders in this refit")
+
+# NB05's label carries an em dash; printed text uses 'with' instead.
+model_name = nb05['best_label'].replace(' \u2014 ', ' with ')
+
+returns_pct = returns * 100  # arch works in percentage returns
+
+gjr_spec = arch_model(returns_pct, mean='Constant', vol='GARCH',
+                      p=1, o=1, q=1, dist=garch_dist)
 gjr_res = gjr_spec.fit(disp='off')
 
-# Extract key parameters
+# Shape parameters by the distribution's own names, checked against NB05's
+# export so no value is paired with the wrong parameter.
+dist = gjr_spec.distribution
+shape_names = list(dist.parameter_names())
+assert set(shape_names) == set(nb05['garch_shape']), (
+    f'Refit parameters {shape_names} do not match notebook_05.garch_shape')
+shape_values = np.array([gjr_res.params[name] for name in shape_names])
+dist_names = {'normal': 'Normal', 't': "Student's t", 'skewt': "skewed Student's t"}
+dist_name = dist_names.get(garch_dist, garch_dist)
+shape_text = ', '.join(f'{name} = {value:.2f}'
+                       for name, value in zip(shape_names, shape_values))
+
 mu_daily = gjr_res.params['mu'] / 100
 omega = gjr_res.params['omega']
-alpha = gjr_res.params.get('alpha[1]', 0)
-gamma = gjr_res.params.get('gamma[1]', 0)
+alpha = gjr_res.params['alpha[1]']
+gamma = gjr_res.params['gamma[1]']
 beta = gjr_res.params['beta[1]']
-nu = gjr_res.params['nu']
-persistence = alpha + beta + gamma / 2
+
+# The GJR term is active on a share of days equal to P(Z < 0): one half under
+# a symmetric distribution, the fitted value under a skewed one.
+p_neg = float(dist.cdf(np.array([0.0]), shape_values)[0])
+persistence = alpha + beta + gamma * p_neg
+
+# Same returns and specification as NB05's production fit, so every exported
+# value must agree with notebook_05 within 1e-4. The shape parameters may also
+# differ by 0.1% of their size where that is larger: the optimiser pins down
+# eta, the tail parameter, less precisely than the others, so a different
+# library version can move it by more than 1e-4 with no change in the model.
+assert gjr_res.nobs == nb05['garch_nobs'], (
+    f"Refit uses {gjr_res.nobs:,} returns, NB05 used {nb05['garch_nobs']:,}")
+pairs = {
+    'mu': (gjr_res.params['mu'], nb05['garch_mu']),
+    'alpha': (alpha, nb05['garch_alpha']),
+    'gamma': (gamma, nb05['garch_gamma']),
+    'beta': (beta, nb05['garch_beta']),
+    'P(Z < 0)': (p_neg, nb05['garch_p_neg']),
+    'persistence': (persistence, nb05['garch_persistence']),
+    **{name: (gjr_res.params[name], nb05['garch_shape'][name]) for name in shape_names},
+}
+gaps = {name: abs(float(ours) - float(theirs)) for name, (ours, theirs) in pairs.items()}
+allowed = {name: 1e-4 for name in pairs}
+allowed.update({name: max(1e-4, 1e-3 * abs(float(nb05['garch_shape'][name])))
+                for name in shape_names})
+too_far = {name: f'{gaps[name]:.2e} > {allowed[name]:.2e}'
+           for name in gaps if gaps[name] > allowed[name]}
+assert not too_far, f'Refit differs from notebook_05 beyond tolerance: {too_far}'
 
 # Conditional volatility series (daily raw units, annualised)
 cond_vol_daily = gjr_res.conditional_volatility / 100
 cond_vol_ann = cond_vol_daily * np.sqrt(252)
 
-print(f'GJR-GARCH(1,1,1) — Student\'s t refitted on {len(returns):,} observations')
+print(f'{model_name} refitted on {gjr_res.nobs:,} observations')
 print(f'  mu (daily):  {mu_daily:.6f}')
 print(f'  omega:       {omega:.6f}')
 print(f'  alpha:       {alpha:.4f}')
 print(f'  gamma:       {gamma:.4f}')
 print(f'  beta:        {beta:.4f}')
-print(f'  nu (d.f.):   {nu:.2f}')
+for name, value in zip(shape_names, shape_values):
+    print(f'  {name + ":":12s} {value:.4f}')
+print(f'  P(Z < 0):    {p_neg:.4f}')
 print(f'  persistence: {persistence:.4f}')
 print(f'  AIC:         {gjr_res.aic:,.1f}')
+closest = max(gaps, key=lambda name: gaps[name] / allowed[name])
+print(f'All values agree with notebook_05; closest to its tolerance: '
+      f'{closest}, gap {gaps[closest]:.2e} against {allowed[closest]:.2e}')
 ```
 
-    GJR-GARCH(1,1,1) — Student's t refitted on 6,441 observations
-      mu (daily):  0.000531
-      omega:       0.018642
+    GJR-GARCH(1,1,1) with skewed Student's t refitted on 6,441 observations
+      mu (daily):  0.000278
+      omega:       0.019778
       alpha:       0.0000
-      gamma:       0.2033
-      beta:        0.8811
-      nu (d.f.):   6.76
-      persistence: 0.9827
-      AIC:         16,964.5
+      gamma:       0.2089
+      beta:        0.8801
+      eta:         7.4861
+      lambda:      -0.1496
+      P(Z < 0):    0.4730
+      persistence: 0.9789
+      AIC:         16,890.4
+    All values agree with notebook_05; closest to its tolerance: mu, gap 0.00e+00 against 1.00e-04
     
 
 
 ```python
-# E[|z|] factor for the fitted Student's t — converts sigma into
-# the expected absolute return. Used by the calibration section and
-# the report.
-def abs_return_factor(params):
-    nu_val = params['nu']
-    return np.sqrt(nu_val / (nu_val - 2)) * (
-        2 * np.sqrt(nu_val - 2) * gamma_fn((nu_val + 1) / 2)
-        / ((nu_val - 1) * np.sqrt(np.pi) * gamma_fn(nu_val / 2))
-    )
+# E[|z|] factor for the fitted innovation distribution: converts sigma into
+# the expected absolute return. Z has mean zero, so E|Z| = -2 * E[Z; Z < 0],
+# the first lower partial moment at zero, which arch computes for each of its
+# distributions. Used by the calibration section and the report.
+c_factor = float(-2 * dist.partial_moment(1, 0.0, shape_values))
+print(f'E[|z|] under the fitted {dist_name}: {c_factor:.4f}')
 
-c_factor = abs_return_factor(gjr_res.params)
-print(f'E[|z|] under fitted Student\'s t: {c_factor:.4f}')
 ```
 
-    E[|z|] under fitted Student's t: 0.9025
+    E[|z|] under the fitted skewed Student's t: 0.7631
     
 
 ## 4. Forecast calibration
@@ -467,9 +538,9 @@ print(f'  as a share of mean |return|:             {bias_share:+.2%}')
 print(f'Mincer-Zarnowitz: slope = {mz_slope:.3f}, intercept = {mz_intercept:.6f}, R² = {mz_r2:.3f}')
 ```
 
-    Mean forecast error (realised - forecast): -0.001522
-      as a share of mean |return|:             -19.24%
-    Mincer-Zarnowitz: slope = 0.850, intercept = -0.000110, R² = 0.310
+    Mean forecast error (realised - forecast): -0.000046
+      as a share of mean |return|:             -0.58%
+    Mincer-Zarnowitz: slope = 1.000, intercept = -0.000042, R² = 0.309
     
 
 
@@ -587,21 +658,21 @@ the pattern a risk manager should expect from any GARCH-family system.
 
 
 
-Over the full sample the mean forecast error is -0.001522, which is
+Over the full sample the mean forecast error is -0.000046, which is
 
-19.2% of the average absolute return —
+0.6% of the average absolute return —
 
-a systematic overestimation worth monitoring.
+small enough to treat the forecast as unbiased for practical purposes.
 
 
 
 The Mincer-Zarnowitz regression of realised on forecast values gives a
 
-slope of 0.850 and an intercept of -0.000110.
+slope of 1.000 and an intercept of -0.000042.
 
 A slope near one with an intercept near zero means forecast movements translate roughly one-for-one into realised movements.
 
-The R² of 0.310 looks low in isolation, but that is a documented
+The R² of 0.309 looks low in isolation, but that is a documented
 
 property of the target, not the model: the absolute daily return is a noisy
 
@@ -634,7 +705,7 @@ the pattern a risk manager should expect from any GARCH-family system.
 
 
 ```python
-display(Markdown("""
+display(Markdown(f"""
 
 The point-forecast checks above test the magnitude of the forecast. A
 
@@ -642,7 +713,7 @@ volatility forecast is a distributional object, though, and the risk
 
 report leans on that distribution directly — the VaR thresholds are
 
-quantiles of the fitted Student's t. So the whole predictive density needs
+quantiles of the fitted {dist_name}. So the whole predictive density needs
 
 checking, not just its scale.
 
@@ -674,7 +745,7 @@ volatility forecast is a distributional object, though, and the risk
 
 report leans on that distribution directly — the VaR thresholds are
 
-quantiles of the fitted Student's t. So the whole predictive density needs
+quantiles of the fitted skewed Student's t. So the whole predictive density needs
 
 checking, not just its scale.
 
@@ -700,14 +771,13 @@ histogram means they are too narrow (the model understates tail risk).
 
 ```python
 # Standardised residuals are the innovations z_t = (r_t - mu) / sigma_t,
-# distributed under the model as standardised Student's t with unit
-# variance. arch returns them directly.
+# distributed under the model as the fitted standardised distribution,
+# with unit variance. arch returns them directly.
 std_resid = pd.Series(gjr_res.std_resid, index=returns.index).dropna()
 
-# PIT: CDF of the standardised t evaluated at each standardised residual.
-# scipy's t is the standard (non-unit-variance) t, so rescale the argument
-# by sqrt(nu / (nu - 2)) to match the unit-variance standardisation.
-pit = t_dist.cdf(std_resid * np.sqrt(nu / (nu - 2)), df=nu)
+# PIT: CDF of the fitted distribution at each standardised residual. arch's
+# distributions are already standardised to unit variance.
+pit = dist.cdf(std_resid.values, shape_values)
 pit = pd.Series(pit, index=std_resid.index)
 
 # Central-interval coverage: fraction of PIT values inside the central band
@@ -729,12 +799,12 @@ print(f'PIT mean {pit_mean:.3f} (target 0.500), std {pit_std:.3f} (target 0.289)
 ```
 
     Central-interval coverage (empirical vs nominal):
-      50%: 50.1%
-      80%: 79.1%
-      90%: 90.0%
-      95%: 95.2%
-      99%: 99.1%
-    PIT mean 0.500 (target 0.500), std 0.288 (target 0.289)
+      50%: 51.0%
+      80%: 78.9%
+      90%: 89.5%
+      95%: 95.1%
+      99%: 99.0%
+    PIT mean 0.499 (target 0.500), std 0.288 (target 0.289)
     
 
 
@@ -793,7 +863,7 @@ deviation is {pit_std:.3f} against a target of 0.289, the values a uniform
 
 distribution would produce.
 
-{'Coverage tracks the nominal levels closely across the range, so the fitted Student’s t is a reasonable description of the return distribution — the VaR quantiles rest on a density that is calibrated, not just a scale that is calibrated.' if abs(coverage[worst] - worst) < 0.03 else 'The largest coverage gap is at the ' + f'{worst:.0%}' + ' level, where empirical and nominal diverge by ' + f'{coverage[worst] - worst:+.1%}' + '. This is a distributional flag: the VaR quantiles rest on a density that is imperfectly calibrated at that level, and section 6’s backtest is the tail-specific version of the same check.'}
+{'Coverage tracks the nominal levels closely across the range, so the fitted ' + dist_name + ' is a reasonable description of the return distribution — the VaR quantiles rest on a density that is calibrated, not just a scale that is calibrated.' if abs(coverage[worst] - worst) < 0.03 else 'The largest coverage gap is at the ' + f'{worst:.0%}' + ' level, where empirical and nominal diverge by ' + f'{coverage[worst] - worst:+.1%}' + '. This is a distributional flag: the VaR quantiles rest on a density that is imperfectly calibrated at that level, and section 6’s backtest is the tail-specific version of the same check.'}
 
 
 
@@ -825,21 +895,21 @@ moment.
 
 |---|---|---|
 
-| 50% | 50.1% | +0.1% |
-| 80% | 79.1% | -0.9% |
-| 90% | 90.0% | +0.0% |
-| 95% | 95.2% | +0.2% |
-| 99% | 99.1% | +0.1% |
+| 50% | 51.0% | +1.0% |
+| 80% | 78.9% | -1.1% |
+| 90% | 89.5% | -0.5% |
+| 95% | 95.1% | +0.1% |
+| 99% | 99.0% | +0.0% |
 
 
 
-The PIT mean is 0.500 against a target of 0.500 and its standard
+The PIT mean is 0.499 against a target of 0.500 and its standard
 
 deviation is 0.288 against a target of 0.289, the values a uniform
 
 distribution would produce.
 
-Coverage tracks the nominal levels closely across the range, so the fitted Student’s t is a reasonable description of the return distribution — the VaR quantiles rest on a density that is calibrated, not just a scale that is calibrated.
+Coverage tracks the nominal levels closely across the range, so the fitted skewed Student's t is a reasonable description of the return distribution — the VaR quantiles rest on a density that is calibrated, not just a scale that is calibrated.
 
 
 
@@ -877,10 +947,10 @@ print(f'  Crisis  > {q95:.2%}')
 ```
 
     Regime thresholds (annualised conditional volatility):
-      Calm    < 10.23%
-      Normal  10.23% – 19.35%
-      Stress  19.35% – 33.76%
-      Crisis  > 33.76%
+      Calm    < 10.18%
+      Normal  10.18% – 19.31%
+      Stress  19.31% – 33.79%
+      Crisis  > 33.79%
     
 
 
@@ -943,9 +1013,9 @@ print(f'  Regime:                {regime_next}')
 ```
 
     Forecast as of 2026-09-25:
-      Conditional std:       0.6446% daily (10.23% annualised)
-      Expected abs move:     0.5818%
-      Historical percentile: 25%
+      Conditional std:       0.6384% daily (10.13% annualised)
+      Expected abs move:     0.4871%
+      Historical percentile: 24%
       Regime:                Calm
     
 
@@ -993,10 +1063,10 @@ print(f'Risk trend: {trend_1w} over 1 week, {trend_1m} over 1 month')
 print(f'  1 week ago {vol_1w_ago:.2%}, 1 month ago {vol_1m_ago:.2%}, forecast {sigma_next_ann:.2%}')
 ```
 
-    Regime confidence: forecast at the 25% percentile of history
-      +0.00% from the Normal threshold (10.23%)
+    Regime confidence: forecast at the 24% percentile of history
+      +0.05% from the Normal threshold (10.18%)
     Risk trend: falling over 1 week, falling over 1 month
-      1 week ago 11.06%, 1 month ago 11.07%, forecast 10.23%
+      1 week ago 10.89%, 1 month ago 10.97%, forecast 10.13%
     
 
 ### Forecast decomposition
@@ -1098,10 +1168,10 @@ for name, val in decomp.items():
 ```
 
     Forecast variance reconstruction gap: 0.00% (should be ~0)
-      Long-run floor (omega)         4.5%
+      Long-run floor (omega)         4.9%
       Shock (alpha·eps²)             0.0%
       Leverage (gamma·eps²)          0.0%
-      Persistence (beta·sigma²)     95.5%
+      Persistence (beta·sigma²)     95.1%
     
 
 
@@ -1152,14 +1222,14 @@ approximate.
 
 |---|---|
 
-| Long-run floor (omega) | 4.5% |
+| Long-run floor (omega) | 4.9% |
 | Shock (alpha·eps²) | 0.0% |
 | Leverage (gamma·eps²) | 0.0% |
-| Persistence (beta·sigma²) | 95.5% |
+| Persistence (beta·sigma²) | 95.1% |
 
 
 
-The persistence term carries 96% of tomorrow's forecast
+The persistence term carries 95% of tomorrow's forecast
 
 variance, and yesterday's shock contributes 0%. The leverage
 
@@ -1182,9 +1252,9 @@ approximate.
 
 
 ```python
-display(Markdown("""
+display(Markdown(f"""
 
-The VaR estimate uses the fitted Student's t distribution rather than a
+The VaR estimate uses the fitted {dist_name} distribution rather than a
 
 Normal approximation. With excess kurtosis above 10 in raw returns, the
 
@@ -1212,7 +1282,7 @@ checks whether historically it did so at the promised rate.
 
 
 
-The VaR estimate uses the fitted Student's t distribution rather than a
+The VaR estimate uses the fitted skewed Student's t distribution rather than a
 
 Normal approximation. With excess kurtosis above 10 in raw returns, the
 
@@ -1239,19 +1309,19 @@ checks whether historically it did so at the promised rate.
 
 
 ```python
-# Parametric VaR using fitted Student's t (standardised to unit variance)
+# Parametric VaR from the fitted distribution (standardised to unit variance)
 var_levels = [0.95, 0.99]
 var_results = {}
 
 for level in var_levels:
-    q_level = t_dist.ppf(1 - level, df=nu) * np.sqrt((nu - 2) / nu)  # negative
+    q_level = float(dist.ppf(1 - level, shape_values))  # negative
     var_daily = -(mu_daily + sigma_next * q_level)
     var_results[level] = {'daily': var_daily, 'quantile': q_level}
     print(f'{level:.0%} VaR: {var_daily:.4%} daily')
 ```
 
-    95% VaR: 0.9772% daily
-    99% VaR: 1.5847% daily
+    95% VaR: 1.0552% daily
+    99% VaR: 1.7227% daily
     
 
 ### 6.2 VaR backtest
@@ -1362,8 +1432,8 @@ for level in var_levels:
           f'p = {lr_pval:.3f} [{verdict}]')
 ```
 
-    95% VaR: 407 breaches vs 322.1 expected (6.32% vs 5%) — Kupiec LR = 21.85, p = 0.000 [rejected]
-    99% VaR: 93 breaches vs 64.4 expected (1.44% vs 1%) — Kupiec LR = 11.27, p = 0.001 [rejected]
+    95% VaR: 342 breaches vs 322.1 expected (5.31% vs 5%) — Kupiec LR = 1.28, p = 0.259 [consistent]
+    99% VaR: 68 breaches vs 64.4 expected (1.06% vs 1%) — Kupiec LR = 0.20, p = 0.656 [consistent]
     
 
 
@@ -1425,19 +1495,19 @@ itself uses only past information at each step.
 
 |---|---|---|---|---|---|---|---|
 
-| 95% | 407 | 322.1 | 6.32% | 5.00% | 21.85 | 0.000 | rejected |
+| 95% | 342 | 322.1 | 5.31% | 5.00% | 1.28 | 0.259 | consistent |
 
-| 99% | 93 | 64.4 | 1.44% | 1.00% | 11.27 | 0.001 | rejected |
-
-
-
-At the 95% level, the breach frequency is statistically inconsistent with the stated confidence level. At the 99% level,
-
-the breach frequency is statistically inconsistent with the stated confidence level.
+| 99% | 68 | 64.4 | 1.06% | 1.00% | 0.20 | 0.656 | consistent |
 
 
 
-Where a level fails, the report reader should treat that threshold as indicative rather than exact, and the direction of the failure — too many or too few breaches — tells them which way to adjust.
+At the 95% level, the breach frequency is statistically consistent with the stated confidence level. At the 99% level,
+
+the breach frequency is statistically consistent with the stated confidence level.
+
+
+
+Both levels pass, so the loss thresholds in the risk report can be read at face value.
 
 
 
@@ -1674,9 +1744,9 @@ recent weeks; drivers report which GARCH terms produced it (section 5).
 
 
 
-VaR computed as the alpha-quantile of the fitted Student's t return
+VaR computed as the alpha-quantile of the fitted {dist_name} return
 
-distribution (nu = {nu:.1f}), scaled by the one-day-ahead conditional
+distribution ({shape_text}), scaled by the one-day-ahead conditional
 
 standard deviation and including the fitted daily mean.
 
@@ -1748,7 +1818,7 @@ has preceded stronger medium-term returns.
 
 
 
-GJR-GARCH(1,1,1) — Student's t, confirmed as the production model in
+{model_name}, confirmed as the production model in
 
 Notebook 06 after deep learning alternatives (LSTM, MLP) failed to improve
 
@@ -1780,9 +1850,9 @@ on it under identical walk-forward evaluation.
 
 |---|---|
 
-| Next-day conditional standard deviation | 0.6446% daily (10.23% annualised) |
+| Next-day conditional standard deviation | 0.6384% daily (10.13% annualised) |
 
-| Expected absolute daily move | 0.5818% |
+| Expected absolute daily move | 0.4871% |
 
 | Regime | **Calm** |
 
@@ -1800,13 +1870,13 @@ Volatility sits in the bottom quartile of its historical distribution.
 
 |---|---|
 
-| Historical percentile | 25% |
+| Historical percentile | 24% |
 
-| Regime confidence | +0.00% from the Normal threshold |
+| Regime confidence | +0.05% from the Normal threshold |
 
-| Trend | ↓ falling vs 1 week ago (11.1%), ↓ falling vs 1 month ago (11.1%) |
+| Trend | ↓ falling vs 1 week ago (10.9%), ↓ falling vs 1 month ago (11.0%) |
 
-| Forecast drivers | persistence 96%, recent shock 0%, leverage term inactive |
+| Forecast drivers | persistence 95%, recent shock 0%, leverage term inactive |
 
 
 
@@ -1826,15 +1896,15 @@ recent weeks; drivers report which GARCH terms produced it (section 5).
 
 |---|---|
 
-| 95% | 0.9772% |
+| 95% | 1.0552% |
 
-| 99% | 1.5847% |
+| 99% | 1.7227% |
 
 
 
-VaR computed as the alpha-quantile of the fitted Student's t return
+VaR computed as the alpha-quantile of the fitted skewed Student's t return
 
-distribution (nu = 6.8), scaled by the one-day-ahead conditional
+distribution (eta = 7.49, lambda = -0.15), scaled by the one-day-ahead conditional
 
 standard deviation and including the fitted daily mean.
 
@@ -1864,13 +1934,13 @@ The most recent return stayed inside both 1% cutoffs, so the model did not find 
 
 |---|---|
 
-| Forecast bias (share of mean abs return) | -19.2% |
+| Forecast bias (share of mean abs return) | -0.6% |
 
-| Mincer-Zarnowitz slope | 0.850 |
+| Mincer-Zarnowitz slope | 1.000 |
 
-| 95% VaR breach rate | 6.32% vs 5.00% expected (rejected) |
+| 95% VaR breach rate | 5.31% vs 5.00% expected (consistent) |
 
-| 99% VaR breach rate | 1.44% vs 1.00% expected (rejected) |
+| 99% VaR breach rate | 1.06% vs 1.00% expected (consistent) |
 
 
 
@@ -1906,7 +1976,7 @@ has preceded stronger medium-term returns.
 
 
 
-GJR-GARCH(1,1,1) — Student's t, confirmed as the production model in
+GJR-GARCH(1,1,1) with skewed Student's t, confirmed as the production model in
 
 Notebook 06 after deep learning alternatives (LSTM, MLP) failed to improve
 
@@ -2185,10 +2255,10 @@ provides warning steps rather than binary surprises.
 
 |---|---|---|---|---|
 
-| **Calm** | 88.9% | 10.5% | 0.6% | 0.0% |
-| **Normal** | 5.6% | 90.1% | 4.2% | 0.1% |
-| **Stress** | 0.0% | 11.6% | 85.6% | 2.8% |
-| **Crisis** | 0.0% | 0.0% | 12.4% | 87.6% |
+| **Calm** | 89.1% | 10.3% | 0.6% | 0.0% |
+| **Normal** | 5.5% | 90.3% | 4.1% | 0.1% |
+| **Stress** | 0.0% | 11.5% | 85.6% | 2.9% |
+| **Crisis** | 0.0% | 0.0% | 12.7% | 87.3% |
 
 
 
@@ -2196,7 +2266,7 @@ The diagonal dominates, as the persistence documented in Notebook 05
 
 requires: a Calm day is followed by another Calm day 89% of the
 
-time, and a Crisis day by another Crisis day 88% of the time.
+time, and a Crisis day by another Crisis day 87% of the time.
 
 Transitions are overwhelmingly to adjacent regimes — the probability of
 
@@ -2314,10 +2384,10 @@ lived experience behind them.
 
 |---|---|---|---|---|---|---|
 
-| Calm | -0.0086% | 8.9% | 179 | 9.0 | 5 | 99 |
-| Normal | 0.0392% | 13.9% | 319 | 10.1 | 5 | 71 |
-| Stress | 0.0344% | 24.5% | 186 | 6.9 | 4 | 34 |
-| Crisis | 0.0599% | 50.0% | 40 | 8.1 | 3 | 75 |
+| Calm | -0.0069% | 8.9% | 176 | 9.1 | 5 | 98 |
+| Normal | 0.0377% | 13.9% | 314 | 10.3 | 5 | 71 |
+| Stress | 0.0333% | 24.4% | 185 | 7.0 | 4 | 34 |
+| Crisis | 0.0712% | 50.2% | 41 | 7.9 | 3 | 75 |
 
 
 
@@ -2457,12 +2527,12 @@ shapes even though both were painful for a portfolio.
 
 |---|---|---|---|---|---|
 
-| 2008 financial crisis | 2008-09-01 to 2009-03-31 | 146 | 99% | 83% | Crisis |
+| 2008 financial crisis | 2008-09-01 to 2009-03-31 | 146 | 99% | 81% | Crisis |
 | 2011 debt ceiling / eurozone | 2011-07-15 to 2011-10-31 | 76 | 84% | 37% | Stress |
 | 2015 China devaluation | 2015-08-17 to 2015-09-30 | 32 | 88% | 19% | Stress |
 | 2018 Q4 selloff | 2018-10-01 to 2018-12-31 | 63 | 76% | 2% | Stress |
 | 2020 COVID crash | 2020-02-20 to 2020-04-30 | 50 | 94% | 88% | Crisis |
-| 2022 rate-hike cycle | 2022-01-01 to 2022-10-31 | 209 | 69% | 11% | Stress |
+| 2022 rate-hike cycle | 2022-01-01 to 2022-10-31 | 209 | 69% | 12% | Stress |
 
 
 
@@ -2588,14 +2658,14 @@ display(Markdown(f"""
 
 |---|---|---|---|
 
-| Calm | 0.5254% | 0.5480% | 1,605 |
-| Normal | 0.6756% | 0.4794% | 3,204 |
-| Stress | 1.0866% | 0.9155% | 1,288 |
-| Crisis | 2.0788% | 0.6523% | 323 |
+| Calm | 0.5256% | 0.5507% | 1,604 |
+| Normal | 0.6752% | 0.4816% | 3,205 |
+| Stress | 1.0888% | 0.9074% | 1,288 |
+| Crisis | 2.0713% | 0.6490% | 323 |
 
 
 
-Crisis days are followed by forward volatility 4.0× higher than Calm days.
+Crisis days are followed by forward volatility 3.9× higher than Calm days.
 
 Crisis and Stress regimes show stronger average forward returns than Calm, consistent with the volatility risk premium: elevated risk tends to precede higher compensation.
 
@@ -2809,7 +2879,7 @@ cognitive step of recording intention before seeing the signal.
 
 | Regime | Calm |
 
-| Forecast volatility | 10.23% |
+| Forecast volatility | 10.13% |
 
 | Anomaly flag | No |
 
@@ -3042,17 +3112,17 @@ print(f'  Capital in Stress/Crisis weeks:  {elevated_share:.1f}% vs {passive_ele
 
     Decision rule retrospective (price-based):
       Total cost (passive):            1,336.0 units
-      Total cost (regime-aware):       2,038.0 units
+      Total cost (regime-aware):       2,037.0 units
       Return on cost (passive):        352.35%
-      Return on cost (regime-aware):   367.75%
+      Return on cost (regime-aware):   367.73%
       Avg purchase price (passive):    1,711.82
-      Avg purchase price (regime):     1,655.47
+      Avg purchase price (regime):     1,655.51
       Money-weighted return (passive): 10.30% p.a.
       Money-weighted return (regime):  10.33% p.a.
       Max drawdown (passive):          -47.07%
-      Max drawdown (regime-aware):     -43.90%
-      Weeks with non-1.0x multiplier:  1,006 (75.3%)
-      Capital in Stress/Crisis weeks:  34.3% vs 25.0% passive
+      Max drawdown (regime-aware):     -43.89%
+      Weeks with non-1.0x multiplier:  1,002 (75.0%)
+      Capital in Stress/Crisis weeks:  34.4% vs 25.0% passive
     
 
 
@@ -3120,21 +3190,21 @@ the investor would actually have experienced, not as a clean risk metric.
 
 |---|---|---|
 
-| Total cash invested | 1,336.0 units | 2,038.0 units |
+| Total cash invested | 1,336.0 units | 2,037.0 units |
 
-| Final portfolio value | 6,043.4 units | 9,532.7 units |
+| Final portfolio value | 6,043.4 units | 9,527.8 units |
 
-| Return on cost | 352.35% | 367.75% |
+| Return on cost | 352.35% | 367.73% |
 
-| Average purchase price | 1,711.82 | 1,655.47 |
+| Average purchase price | 1,711.82 | 1,655.51 |
 
 | Money-weighted return (annualised) | 10.30% | 10.33% |
 
-| Maximum drawdown | -47.07% | -43.90% |
+| Maximum drawdown | -47.07% | -43.89% |
 
-| Weeks with modified contribution | — | 1,006 (75.3%) |
+| Weeks with modified contribution | — | 1,002 (75.0%) |
 
-| Capital share in Stress/Crisis weeks | 25.0% | 34.3% |
+| Capital share in Stress/Crisis weeks | 25.0% | 34.4% |
 
 
 
@@ -3255,8 +3325,8 @@ display(Markdown(f"""
 |---|---|---|---|---|
 
 | Flat (1 / 1 / 1 / 1) | 1,336 | 352.35% | 1,711.82 | 10.30% |
-| Project (1 / 1.5 / 2 / 2.5) | 2,038 | 367.75% | 1,655.47 | 10.33% |
-| Aggressive (1 / 2 / 3 / 4) | 2,740 | 375.25% | 1,629.32 | 10.35% |
+| Project (1 / 1.5 / 2 / 2.5) | 2,037 | 367.73% | 1,655.51 | 10.33% |
+| Aggressive (1 / 2 / 3 / 4) | 2,738 | 375.24% | 1,629.36 | 10.35% |
 
 
 
@@ -3453,9 +3523,9 @@ print(f'  most extra capital: {top_capital}; most value added: {top_value}')
 
     Attribution of the regime-aware vs passive difference:
       Calm    extra cost        0  value added     +0.0
-      Normal  extra cost      336  value added +1,142.7
-      Stress  extra cost      270  value added +1,118.2
-      Crisis  extra cost       96  value added   +526.4
+      Normal  extra cost      334  value added +1,137.5
+      Stress  extra cost      268  value added +1,115.5
+      Crisis  extra cost       99  value added   +530.4
       most extra capital: Normal; most value added: Normal
     
 
@@ -3511,10 +3581,10 @@ qualify it.
 
 |---|---|---|---|---|
 
-| Calm | 330 | 0 | 0.000 | +0.0 |
-| Normal | 672 | 336 | 0.191 | +1,142.7 |
-| Stress | 270 | 270 | 0.179 | +1,118.2 |
-| Crisis | 64 | 96 | 0.080 | +526.4 |
+| Calm | 334 | 0 | 0.000 | +0.0 |
+| Normal | 668 | 334 | 0.190 | +1,137.5 |
+| Stress | 268 | 268 | 0.179 | +1,115.5 |
+| Crisis | 66 | 99 | 0.081 | +530.4 |
 
 
 
@@ -3528,9 +3598,9 @@ price. These are the same regime, so the rule’s effect is concentrated where i
 
 Whether the total effect helped depends on the market path. Across the whole
 
-sample the extra 702 units of cash the rule deployed
+sample the extra 701 units of cash the rule deployed
 
-produced a net value change of +2,787.3 units at the final
+produced a net value change of +2,783.4 units at the final
 
 price.
 
@@ -3865,12 +3935,12 @@ print(f'  overall: {overall}')
 ```
 
     Monitoring status:
-      [BREACH] 95% VaR breach rate: 6.32% (trigger: Kupiec p > 0.05)
-      [BREACH] 99% VaR breach rate: 1.44% (trigger: Kupiec p > 0.05)
-      [WATCH ] Forecast bias (share of mean |r|): -19.2% (trigger: |bias| < 10%)
-      [OK    ] Mincer-Zarnowitz slope: 0.850 (trigger: 0.8 – 1.2)
-      [OK    ] Worst coverage gap (PIT): 0.9% (trigger: gap < 3%)
-      overall: BREACH
+      [OK    ] 95% VaR breach rate: 5.31% (trigger: Kupiec p > 0.05)
+      [OK    ] 99% VaR breach rate: 1.06% (trigger: Kupiec p > 0.05)
+      [OK    ] Forecast bias (share of mean |r|): -0.6% (trigger: |bias| < 10%)
+      [OK    ] Mincer-Zarnowitz slope: 1.000 (trigger: 0.8 – 1.2)
+      [OK    ] Worst coverage gap (PIT): 1.1% (trigger: gap < 3%)
+      overall: OK
     
 
 
@@ -3931,7 +4001,7 @@ thresholds in the report can no longer be read at face value and the risk
 
 budget built on them is mis-stated. A PIT coverage gap that widens means the
 
-shape of the return distribution has moved away from the fitted Student's t,
+shape of the return distribution has moved away from the fitted {dist_name},
 
 which degrades every quantile the report quotes, not just the mean. A
 
@@ -3959,15 +4029,15 @@ change is drift or a structural break.
 
 |---|---|---|---|
 
-| 95% VaR breach rate | 6.32% | Kupiec p > 0.05 | BREACH |
-| 99% VaR breach rate | 1.44% | Kupiec p > 0.05 | BREACH |
-| Forecast bias (share of mean |r|) | -19.2% | |bias| < 10% | WATCH |
-| Mincer-Zarnowitz slope | 0.850 | 0.8 – 1.2 | OK |
-| Worst coverage gap (PIT) | 0.9% | gap < 3% | OK |
+| 95% VaR breach rate | 5.31% | Kupiec p > 0.05 | OK |
+| 99% VaR breach rate | 1.06% | Kupiec p > 0.05 | OK |
+| Forecast bias (share of mean |r|) | -0.6% | |bias| < 10% | OK |
+| Mincer-Zarnowitz slope | 1.000 | 0.8 – 1.2 | OK |
+| Worst coverage gap (PIT) | 1.1% | gap < 3% | OK |
 
 
 
-Overall status: **BREACH**. A single BREACH is enough to pull the model
+Overall status: **OK**. A single BREACH is enough to pull the model
 
 for investigation; a WATCH means the metric is drifting toward its edge and
 
@@ -4009,7 +4079,7 @@ thresholds in the report can no longer be read at face value and the risk
 
 budget built on them is mis-stated. A PIT coverage gap that widens means the
 
-shape of the return distribution has moved away from the fitted Student's t,
+shape of the return distribution has moved away from the fitted skewed Student's t,
 
 which degrades every quantile the report quotes, not just the mean. A
 
@@ -4042,7 +4112,7 @@ label ({regime_next}), and an anomaly check
 
 ({'active' if today_flag else 'clear'}). Parametric VaR at 95% and 99%
 
-confidence uses the fitted Student's t distribution, producing loss
+confidence uses the fitted {dist_name} distribution, producing loss
 
 thresholds of {var_95['daily']:.4%} and {var_99['daily']:.4%} daily.
 
@@ -4162,7 +4232,7 @@ gaps in the current build.
 
 
 
-The most direct is expected shortfall alongside VaR: the fitted Student's t
+The most direct is expected shortfall alongside VaR: the fitted {dist_name}
 
 already gives the tail, and the average loss beyond the VaR quantile is a
 
@@ -4198,35 +4268,35 @@ The Daily Market Risk Report combines three upstream outputs into a
 
 single page of decision support: a next-day volatility forecast
 
-(0.6446% daily, 10.23% annualised), a regime
+(0.6384% daily, 10.13% annualised), a regime
 
 label (Calm), and an anomaly check
 
 (clear). Parametric VaR at 95% and 99%
 
-confidence uses the fitted Student's t distribution, producing loss
+confidence uses the fitted skewed Student's t distribution, producing loss
 
-thresholds of 0.9772% and 1.5847% daily.
+thresholds of 1.0552% and 1.7227% daily.
 
 
 
 The production system was validated before being trusted. The forecast
 
-carries a bias of -19.2% of the mean absolute return and a
+carries a bias of -0.6% of the mean absolute return and a
 
-Mincer-Zarnowitz slope of 0.850. The 95% VaR breached on
+Mincer-Zarnowitz slope of 1.000. The 95% VaR breached on
 
-6.32% of days against 5% expected
+5.31% of days against 5% expected
 
-(Kupiec p = 0.000, rejected), and the 99% VaR on
+(Kupiec p = 0.259, consistent), and the 99% VaR on
 
-1.44% against 1% expected
+1.06% against 1% expected
 
-(Kupiec p = 0.001, rejected). Density calibration
+(Kupiec p = 0.656, consistent). Density calibration
 
 was checked beyond the point forecast: the PIT central-interval coverage
 
-tracks its nominal levels to within 0.9% at the worst point,
+tracks its nominal levels to within 1.1% at the worst point,
 
 so the fitted distribution behind the VaR quantiles is calibrated in shape,
 
@@ -4238,7 +4308,7 @@ The regime classifier's dynamics were characterised: transitions are
 
 dominated by the diagonal and move through adjacent regimes,
 
-Crisis-regime days are followed by 21-day volatility 4.0× higher than Calm-regime days,
+Crisis-regime days are followed by 21-day volatility 3.9× higher than Calm-regime days,
 
 and all six named historical stress windows were labelled predominantly
 
@@ -4324,7 +4394,7 @@ gaps in the current build.
 
 
 
-The most direct is expected shortfall alongside VaR: the fitted Student's t
+The most direct is expected shortfall alongside VaR: the fitted skewed Student's t
 
 already gives the tail, and the average loss beyond the VaR quantile is a
 
@@ -4360,6 +4430,10 @@ set out to do.
 # Export notebook metrics to locked_metrics.json
 metrics['notebook_08'] = {
     'as_of': str(as_of),
+    'model': model_name,
+    'garch_dist': garch_dist,
+    'garch_persistence': float(persistence),
+    'garch_p_neg': float(p_neg),
     'sigma_next_daily': float(sigma_next),
     'sigma_next_ann': float(sigma_next_ann),
     'regime_next': regime_next,
@@ -4395,35 +4469,39 @@ for k, v in metrics['notebook_08'].items():
     print(f'  {k}: {v}')
 ```
 
-    Exported notebook_08 metrics to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\locked_metrics.json
+    Exported notebook_08 metrics to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\locked_metrics.json
       as_of: 2026-09-25
-      sigma_next_daily: 0.006446032418042778
-      sigma_next_ann: 0.10232759232720921
+      model: GJR-GARCH(1,1,1) with skewed Student's t
+      garch_dist: skewt
+      garch_persistence: 0.978945261996311
+      garch_p_neg: 0.4730010391405909
+      sigma_next_daily: 0.006383685177930552
+      sigma_next_ann: 0.10133786057360013
       regime_next: Calm
-      vol_percentile: 0.2496506753609688
-      var_95_daily: 0.009772262422524304
-      var_99_daily: 0.015847201469209378
-      forecast_bias_share: -0.192416235404335
-      mz_slope: 0.8502414997799714
-      mz_r2: 0.30966024665701225
-      var95_breach_rate: 0.0631889458158671
-      var95_kupiec_p: 2.9520826074769246e-06
-      var99_breach_rate: 0.014438751746623195
-      var99_kupiec_p: 0.000786905051341269
+      vol_percentile: 0.2448377581120944
+      var_95_daily: 0.010551617343714181
+      var_99_daily: 0.01722716940963915
+      forecast_bias_share: -0.005764952599009163
+      mz_slope: 0.9995803124865198
+      mz_r2: 0.309441865678798
+      var95_breach_rate: 0.05309734513274336
+      var95_kupiec_p: 0.2586069432732452
+      var99_breach_rate: 0.01055736686849868
+      var99_kupiec_p: 0.655935175109355
       passive_mwr: 0.10295390253370051
-      regime_mwr: 0.10331093645956169
+      regime_mwr: 0.10331576222119532
       passive_avg_price: 1711.8165320148096
-      regime_avg_price: 1655.47109280328
+      regime_avg_price: 1655.5138701739743
       passive_roc: 3.52350471644061
-      regime_roc: 3.677466245054
-      pit_worst_coverage_gap: 0.00943952802359882
-      forecast_persistence_share: 0.9551347145839919
+      regime_roc: 3.6773453824559397
+      pit_worst_coverage_gap: 0.010526315789473717
+      forecast_persistence_share: 0.9514668193158615
       forecast_shock_share: 0.0
       trend_1w: falling
       trend_1m: falling
       attribution_top_capital_regime: Normal
       attribution_top_value_regime: Normal
-      monitoring_overall: BREACH
+      monitoring_overall: OK
     
 
 
@@ -4450,7 +4528,7 @@ print(f'  Rows: {len(report_data):,}')
 print(f'  Columns: {list(report_data.columns)}')
 ```
 
-    Risk report data exported to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\nb08_risk_report.parquet
+    Risk report data exported to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\nb08_risk_report.parquet
       Rows: 6,441
       Columns: ['regime', 'cond_vol_daily', 'cond_vol_ann', 'z_garch', 'anomaly_1pct']
     
@@ -4461,7 +4539,7 @@ print(f'  Columns: {list(report_data.columns)}')
 # Power BI, or an API without parsing parquet
 report_json = {
     'as_of': str(as_of),
-    'model': 'GJR-GARCH(1,1,1) Student-t',
+    'model': model_name,
     'forecast': {
         'sigma_daily': float(sigma_next),
         'sigma_annualised': float(sigma_next_ann),
@@ -4523,5 +4601,5 @@ json_path.write_text(json.dumps(report_json, indent=2))
 print(f'Report snapshot exported to {json_path.resolve()}')
 ```
 
-    Report snapshot exported to C:\Users\Mena\Documents\Python\sp500-market-intelligence\reports\risk_report.json
+    Report snapshot exported to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\reports\risk_report.json
     
