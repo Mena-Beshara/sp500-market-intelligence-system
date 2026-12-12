@@ -73,6 +73,21 @@
     "dm_p_vs_ewma_qlike": 0.10586347533729468,
     "ewma_lambda": 0.94,
     "ewma_abs_factor": 0.7978845608028654,
+    "selection_n_obs": 6189,
+    "selection_start": "2001-02-13",
+    "selection_end": "2025-09-24",
+    "selection_aic": {
+      "GJR-GARCH(1,1,1) \u2014 skewed Student's t": 16295.689529802774,
+      "GJR-GARCH(1,1,1) \u2014 Student's t": 16364.839849935743,
+      "GARCH(1,1) \u2014 Student's t": 16572.26758241879,
+      "GARCH(1,1) \u2014 Normal": 16858.965926346584,
+      "ARCH(1) \u2014 Normal": 18980.82637037919
+    },
+    "selection_gap_aic": 69.15032013296877,
+    "selection_agrees_full": true,
+    "full_sample_best_label": "GJR-GARCH(1,1,1) \u2014 skewed Student's t",
+    "full_sample_gap_aic": 74.07524903303784,
+    "predictions_file": "nb05_predictions.parquet",
     "garch_dist": "skewt",
     "garch_shape": {
       "eta": 7.4860859169257195,
@@ -142,6 +157,29 @@
     "dm_pval_mlp_pers": 0.6885574864472555,
     "dm_stat_lstm_mlp": 7.49751286466887,
     "dm_pval_lstm_mlp": 6.504009340650921e-14,
+    "dm_stat_lstm_garch": -1.0901479659198319,
+    "dm_pval_lstm_garch": 0.27564797010559916,
+    "dm_stat_mlp_garch": -6.898057815755839,
+    "dm_pval_mlp_garch": 5.271829256140599e-12,
+    "dm_lstm_garch_by_seed": {
+      "42": [
+        -1.0901479659198319,
+        0.27564797010559916
+      ],
+      "43": [
+        -1.2929303410288402,
+        0.19603515256571424
+      ],
+      "44": [
+        -0.9806934959247539,
+        0.32674391223038646
+      ]
+    },
+    "dm_lstm_garch_sig_seeds": 0,
+    "rmse_ci_garch": [
+      0.004474869713186446,
+      0.006029509810727518
+    ],
     "rmse_ci_lstm": [
       0.004561323546166761,
       0.006174278804138589
@@ -164,13 +202,13 @@
     "worst_miss_error": 0.023317469193839674,
     "worst_miss_regime": "Normal",
     "top_feature": "vol_ratio_10_60",
-    "wf_total_time_s": 2357.8,
-    "wf_lstm_time_s": 906.9,
-    "wf_mlp_time_s": 237.7,
+    "wf_total_time_s": 2128.7,
+    "wf_lstm_time_s": 798.9,
+    "wf_mlp_time_s": 211.1,
     "avg_epochs_lstm": 50.6,
     "avg_epochs_mlp": 33.2,
-    "lstm_inference_ms": 100.01,
-    "mlp_inference_ms": 78.4,
+    "lstm_inference_ms": 97.61,
+    "mlp_inference_ms": 74.34,
     "tf_version": "2.21.0",
     "garch_persistence_used": 0.978945261996311
   },
@@ -211,32 +249,36 @@
   },
   "notebook_08": {
     "as_of": "2026-09-25",
-    "sigma_next_daily": 0.006446032418042778,
-    "sigma_next_ann": 0.10232759232720921,
+    "model": "GJR-GARCH(1,1,1) with skewed Student's t",
+    "garch_dist": "skewt",
+    "garch_persistence": 0.978945261996311,
+    "garch_p_neg": 0.4730010391405909,
+    "sigma_next_daily": 0.006383685177930552,
+    "sigma_next_ann": 0.10133786057360013,
     "regime_next": "Calm",
-    "vol_percentile": 0.2496506753609688,
-    "var_95_daily": 0.009772262422524304,
-    "var_99_daily": 0.015847201469209378,
-    "forecast_bias_share": -0.192416235404335,
-    "mz_slope": 0.8502414997799714,
-    "mz_r2": 0.30966024665701225,
-    "var95_breach_rate": 0.0631889458158671,
-    "var95_kupiec_p": 2.9520826074769246e-06,
-    "var99_breach_rate": 0.014438751746623195,
-    "var99_kupiec_p": 0.000786905051341269,
+    "vol_percentile": 0.2448377581120944,
+    "var_95_daily": 0.010551617343714181,
+    "var_99_daily": 0.01722716940963915,
+    "forecast_bias_share": -0.005764952599009163,
+    "mz_slope": 0.9995803124865198,
+    "mz_r2": 0.309441865678798,
+    "var95_breach_rate": 0.05309734513274336,
+    "var95_kupiec_p": 0.2586069432732452,
+    "var99_breach_rate": 0.01055736686849868,
+    "var99_kupiec_p": 0.655935175109355,
     "passive_mwr": 0.10295390253370051,
-    "regime_mwr": 0.10331093645956169,
+    "regime_mwr": 0.10331576222119532,
     "passive_avg_price": 1711.8165320148096,
-    "regime_avg_price": 1655.47109280328,
+    "regime_avg_price": 1655.5138701739743,
     "passive_roc": 3.52350471644061,
-    "regime_roc": 3.677466245054,
-    "pit_worst_coverage_gap": 0.00943952802359882,
-    "forecast_persistence_share": 0.9551347145839919,
+    "regime_roc": 3.6773453824559397,
+    "pit_worst_coverage_gap": 0.010526315789473717,
+    "forecast_persistence_share": 0.9514668193158615,
     "forecast_shock_share": 0.0,
     "trend_1w": "falling",
     "trend_1m": "falling",
     "attribution_top_capital_regime": "Normal",
     "attribution_top_value_regime": "Normal",
-    "monitoring_overall": "BREACH"
+    "monitoring_overall": "OK"
   }
 }

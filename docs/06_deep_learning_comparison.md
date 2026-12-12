@@ -572,8 +572,6 @@ print(f'Sequence shape:  {X_seq[0].shape}')
 ```
 
     Total sequences: 6,420
-
-    
     Training pool:   6,168
     Test sequences:  252
     Test window:     2025-09-25 to 2026-09-25
@@ -850,127 +848,127 @@ print(f'All seeds complete in {wf_total:.0f}s')
     Seed 42:
     
 
-      block  1/12: LSTM  94ep 207.4s | MLP  55ep  50.4s
+      block  1/12: LSTM  94ep 107.0s | MLP  55ep  26.7s
     
 
-      block  2/12: LSTM  57ep  88.2s | MLP  25ep  10.8s
+      block  2/12: LSTM  57ep  71.1s | MLP  25ep  12.6s
     
 
-    WARNING:tensorflow:5 out of the last 5 calls to <function TensorFlowTrainer.make_predict_function.<locals>.one_step_on_data_distributed at 0x0000018BD7591B20> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+    WARNING:tensorflow:5 out of the last 5 calls to <function TensorFlowTrainer.make_predict_function.<locals>.one_step_on_data_distributed at 0x000001E1E4C9A5C0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
     
 
-    WARNING:tensorflow:6 out of the last 6 calls to <function TensorFlowTrainer.make_predict_function.<locals>.one_step_on_data_distributed at 0x0000018BD7741E40> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+    WARNING:tensorflow:6 out of the last 6 calls to <function TensorFlowTrainer.make_predict_function.<locals>.one_step_on_data_distributed at 0x000001E1E4E06DE0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
     
 
-      block  3/12: LSTM  15ep  17.3s | MLP  32ep  14.6s
+      block  3/12: LSTM  15ep  26.2s | MLP  32ep  17.0s
     
 
-      block  4/12: LSTM  15ep  18.8s | MLP  24ep  11.9s
+      block  4/12: LSTM  15ep  22.8s | MLP  24ep  14.0s
     
 
-      block  5/12: LSTM  60ep  73.8s | MLP  23ep  11.4s
+      block  5/12: LSTM  60ep  83.7s | MLP  23ep  11.6s
     
 
-      block  6/12: LSTM  58ep  74.6s | MLP  46ep  22.7s
+      block  6/12: LSTM  58ep  73.2s | MLP  46ep  25.9s
     
 
-      block  7/12: LSTM  75ep 109.0s | MLP  48ep  28.8s
+      block  7/12: LSTM  75ep 107.7s | MLP  48ep  24.7s
     
 
-      block  8/12: LSTM  64ep  89.4s | MLP  29ep  16.7s
+      block  8/12: LSTM  64ep  85.6s | MLP  29ep  18.2s
     
 
-      block  9/12: LSTM  63ep  86.7s | MLP  33ep  18.1s
+      block  9/12: LSTM  63ep  88.6s | MLP  33ep  17.8s
     
 
-      block 10/12: LSTM  77ep 102.1s | MLP  31ep  17.2s
+      block 10/12: LSTM  77ep  97.0s | MLP  31ep  15.4s
     
 
-      block 11/12: LSTM  15ep  22.0s | MLP  23ep  13.5s
+      block 11/12: LSTM  15ep  18.6s | MLP  23ep  13.5s
     
 
-      block 12/12: LSTM  14ep  17.5s | MLP  30ep  21.6s
-      -> LSTM RMSE 0.005350 | MLP RMSE 0.007433 | 1145s
+      block 12/12: LSTM  14ep  17.4s | MLP  30ep  13.8s
+      -> LSTM RMSE 0.005350 | MLP RMSE 0.007433 | 1010s
     
     Seed 43:
     
 
-      block  1/12: LSTM  62ep  79.5s | MLP  25ep  13.3s
+      block  1/12: LSTM  62ep  72.8s | MLP  25ep  14.5s
     
 
-      block  2/12: LSTM  62ep  79.1s | MLP  44ep  21.3s
+      block  2/12: LSTM  62ep  77.9s | MLP  44ep  22.6s
     
 
-      block  3/12: LSTM  15ep  19.1s | MLP  49ep  22.3s
+      block  3/12: LSTM  15ep  17.7s | MLP  49ep  23.7s
     
 
-      block  4/12: LSTM  15ep  19.6s | MLP  42ep  19.4s
+      block  4/12: LSTM  15ep  18.2s | MLP  42ep  19.2s
     
 
-      block  5/12: LSTM  14ep  18.1s | MLP  40ep  18.9s
+      block  5/12: LSTM  14ep  16.6s | MLP  40ep  18.4s
     
 
-      block  6/12: LSTM  14ep  18.4s | MLP  50ep  23.2s
+      block  6/12: LSTM  14ep  16.7s | MLP  50ep  25.8s
     
 
-      block  7/12: LSTM  49ep  61.7s | MLP  50ep  24.2s
+      block  7/12: LSTM  49ep  56.2s | MLP  50ep  21.6s
     
 
-      block  8/12: LSTM  14ep  18.7s | MLP  36ep  17.7s
+      block  8/12: LSTM  14ep  16.8s | MLP  36ep  15.7s
     
 
-      block  9/12: LSTM  71ep  88.0s | MLP  32ep  15.7s
+      block  9/12: LSTM  71ep  79.9s | MLP  32ep  14.4s
     
 
-      block 10/12: LSTM  15ep  20.5s | MLP  35ep  17.2s
+      block 10/12: LSTM  15ep  18.2s | MLP  35ep  19.1s
     
 
-      block 11/12: LSTM  14ep  20.2s | MLP  33ep  16.8s
+      block 11/12: LSTM  14ep  17.4s | MLP  33ep  14.7s
     
 
-      block 12/12: LSTM  15ep  18.0s | MLP  20ep  10.4s
-      -> LSTM RMSE 0.005407 | MLP RMSE 0.007608 | 681s
+      block 12/12: LSTM  15ep  16.0s | MLP  20ep   8.9s
+      -> LSTM RMSE 0.005407 | MLP RMSE 0.007608 | 643s
     
     Seed 44:
     
 
-      block  1/12: LSTM  15ep  20.1s | MLP  37ep  18.4s
+      block  1/12: LSTM  15ep  17.5s | MLP  37ep  15.6s
     
 
-      block  2/12: LSTM  15ep  20.9s | MLP  31ep  15.3s
+      block  2/12: LSTM  15ep  18.0s | MLP  31ep  13.5s
     
 
-      block  3/12: LSTM  52ep  66.0s | MLP  31ep  15.2s
+      block  3/12: LSTM  52ep  58.1s | MLP  31ep  13.4s
     
 
-      block  4/12: LSTM  15ep  19.8s | MLP  31ep  14.9s
+      block  4/12: LSTM  15ep  17.9s | MLP  31ep  13.3s
     
 
-      block  5/12: LSTM  14ep  18.7s | MLP  33ep  16.1s
+      block  5/12: LSTM  14ep  16.7s | MLP  33ep  14.3s
     
 
-      block  6/12: LSTM  15ep  19.9s | MLP  21ep  10.4s
+      block  6/12: LSTM  15ep  17.7s | MLP  21ep   9.3s
     
 
-      block  7/12: LSTM  63ep  78.1s | MLP  33ep  15.9s
+      block  7/12: LSTM  63ep  71.1s | MLP  33ep  14.5s
     
 
-      block  8/12: LSTM  14ep  18.3s | MLP  24ep  11.7s
+      block  8/12: LSTM  14ep  16.7s | MLP  24ep  10.5s
     
 
-      block  9/12: LSTM  14ep  18.2s | MLP  38ep  18.6s
+      block  9/12: LSTM  14ep  17.2s | MLP  38ep  17.4s
     
 
-      block 10/12: LSTM  15ep  20.0s | MLP  25ep  13.6s
+      block 10/12: LSTM  15ep  18.1s | MLP  25ep  11.2s
     
 
-      block 11/12: LSTM  14ep  19.3s | MLP  24ep  11.7s
+      block 11/12: LSTM  14ep  17.0s | MLP  24ep  10.6s
     
 
-      block 12/12: LSTM  14ep  18.2s | MLP  35ep  15.8s
-      -> LSTM RMSE 0.005372 | MLP RMSE 0.007379 | 515s
+      block 12/12: LSTM  14ep  15.1s | MLP  35ep  14.9s
+      -> LSTM RMSE 0.005372 | MLP RMSE 0.007379 | 460s
     
-    All seeds complete in 2358s
+    All seeds complete in 2129s
     
 
 ## 10. Seed stability
@@ -1039,37 +1037,37 @@ print(f'  seeds beating persistence ({pers_rmse_check:.6f}): '
 
 <style type="text/css">
 </style>
-<table id="T_be355">
+<table id="T_ce1b5">
   <thead>
     <tr>
-      <th id="T_be355_level0_col0" class="col_heading level0 col0" >Seed</th>
-      <th id="T_be355_level0_col1" class="col_heading level0 col1" >LSTM RMSE</th>
-      <th id="T_be355_level0_col2" class="col_heading level0 col2" >LSTM MAE</th>
-      <th id="T_be355_level0_col3" class="col_heading level0 col3" >MLP RMSE</th>
-      <th id="T_be355_level0_col4" class="col_heading level0 col4" >LSTM epochs (mean)</th>
+      <th id="T_ce1b5_level0_col0" class="col_heading level0 col0" >Seed</th>
+      <th id="T_ce1b5_level0_col1" class="col_heading level0 col1" >LSTM RMSE</th>
+      <th id="T_ce1b5_level0_col2" class="col_heading level0 col2" >LSTM MAE</th>
+      <th id="T_ce1b5_level0_col3" class="col_heading level0 col3" >MLP RMSE</th>
+      <th id="T_ce1b5_level0_col4" class="col_heading level0 col4" >LSTM epochs (mean)</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td id="T_be355_row0_col0" class="data row0 col0" >42</td>
-      <td id="T_be355_row0_col1" class="data row0 col1" >0.005350</td>
-      <td id="T_be355_row0_col2" class="data row0 col2" >0.003894</td>
-      <td id="T_be355_row0_col3" class="data row0 col3" >0.007433</td>
-      <td id="T_be355_row0_col4" class="data row0 col4" >50.6</td>
+      <td id="T_ce1b5_row0_col0" class="data row0 col0" >42</td>
+      <td id="T_ce1b5_row0_col1" class="data row0 col1" >0.005350</td>
+      <td id="T_ce1b5_row0_col2" class="data row0 col2" >0.003894</td>
+      <td id="T_ce1b5_row0_col3" class="data row0 col3" >0.007433</td>
+      <td id="T_ce1b5_row0_col4" class="data row0 col4" >50.6</td>
     </tr>
     <tr>
-      <td id="T_be355_row1_col0" class="data row1 col0" >43</td>
-      <td id="T_be355_row1_col1" class="data row1 col1" >0.005407</td>
-      <td id="T_be355_row1_col2" class="data row1 col2" >0.003888</td>
-      <td id="T_be355_row1_col3" class="data row1 col3" >0.007608</td>
-      <td id="T_be355_row1_col4" class="data row1 col4" >30.0</td>
+      <td id="T_ce1b5_row1_col0" class="data row1 col0" >43</td>
+      <td id="T_ce1b5_row1_col1" class="data row1 col1" >0.005407</td>
+      <td id="T_ce1b5_row1_col2" class="data row1 col2" >0.003888</td>
+      <td id="T_ce1b5_row1_col3" class="data row1 col3" >0.007608</td>
+      <td id="T_ce1b5_row1_col4" class="data row1 col4" >30.0</td>
     </tr>
     <tr>
-      <td id="T_be355_row2_col0" class="data row2 col0" >44</td>
-      <td id="T_be355_row2_col1" class="data row2 col1" >0.005372</td>
-      <td id="T_be355_row2_col2" class="data row2 col2" >0.003969</td>
-      <td id="T_be355_row2_col3" class="data row2 col3" >0.007379</td>
-      <td id="T_be355_row2_col4" class="data row2 col4" >21.7</td>
+      <td id="T_ce1b5_row2_col0" class="data row2 col0" >44</td>
+      <td id="T_ce1b5_row2_col1" class="data row2 col1" >0.005372</td>
+      <td id="T_ce1b5_row2_col2" class="data row2 col2" >0.003969</td>
+      <td id="T_ce1b5_row2_col3" class="data row2 col3" >0.007379</td>
+      <td id="T_ce1b5_row2_col4" class="data row2 col4" >21.7</td>
     </tr>
   </tbody>
 </table>
@@ -1375,7 +1373,7 @@ than at face value.
 
 ### Interpretation
 
-On this seed GJR-GARCH(1,1,1) — skewed Student's t beat the LSTM by 2.2% on RMSE (0.005236 against 0.005350). The MLP fell short by 41.9%. The margin comes with a cost asymmetry: GARCH used 6 parameters and no training loop, the LSTM 5,537 parameters and 907 seconds.
+On this seed GJR-GARCH(1,1,1) — skewed Student's t beat the LSTM by 2.2% on RMSE (0.005236 against 0.005350). The MLP fell short by 41.9%. The margin comes with a cost asymmetry: GARCH used 6 parameters and no training loop, the LSTM 5,537 parameters and 799 seconds.
 
 The LSTM outperformed the MLP by
 28.0% on RMSE. Whether that gap is distinguishable from noise is
@@ -1408,6 +1406,23 @@ reproduces it (section 5). Both are real, and they compound.
 
 
 ```python
+# GARCH walk-forward forecasts from Notebook 05, on the same test days
+nb05_preds = pd.read_parquet('../data/nb05_predictions.parquet')
+garch_forecast = nb05_preds['abs_return_forecast'].reindex(pred_dates)
+n_missing = int(garch_forecast.isna().sum())
+if n_missing:
+    raise ValueError(f'{n_missing} test days have no Notebook 05 forecast; '
+                     'rerun Notebook 05 on the same data first')
+target_gap = float(np.max(np.abs(
+    nb05_preds['realised_vol'].reindex(pred_dates).values - actual)))
+if target_gap > 1e-12:
+    raise ValueError(f'Notebook 05 and 06 targets differ by up to {target_gap:.2e}')
+garch_errors = actual - garch_forecast.values
+garch_rmse_check = float(np.sqrt(np.mean(garch_errors ** 2)))
+if abs(garch_rmse_check - GARCH_RMSE) > 1e-9:
+    raise ValueError('Notebook 05 forecasts do not reproduce its exported RMSE')
+
+
 def block_bootstrap_rmse_ci(errors, n_boot=N_BOOT, block=BOOT_BLOCK,
                             alpha=0.05, seed=SEED):
     """Moving block bootstrap confidence interval for RMSE."""
@@ -1429,13 +1444,13 @@ def block_bootstrap_rmse_ci(errors, n_boot=N_BOOT, block=BOOT_BLOCK,
 lstm_ci = block_bootstrap_rmse_ci(lstm_errors)
 mlp_ci = block_bootstrap_rmse_ci(mlp_errors)
 pers_ci = block_bootstrap_rmse_ci(pers_errors)
+garch_ci = block_bootstrap_rmse_ci(garch_errors)
 
 ci_overlap_lstm_mlp = not (lstm_ci[1] < mlp_ci[0] or mlp_ci[1] < lstm_ci[0])
 garch_in_lstm_ci = lstm_ci[0] <= GARCH_RMSE <= lstm_ci[1]
 
-# Interval overlap is not a test: the paired Diebold-Mariano test below
-# compares the LSTM and MLP directly, and no paired test against GARCH is
-# possible without its forecast series from Notebook 05.
+# Interval overlap is not a test: the paired Diebold-Mariano tests below
+# compare the models directly on the same days.
 if ci_overlap_lstm_mlp:
     lstm_mlp_ci_text = (
         "The LSTM and MLP intervals overlap, which on its own does not settle "
@@ -1452,20 +1467,19 @@ if garch_in_lstm_ci:
         "The GARCH RMSE falls inside the LSTM interval. That is not a test of "
         "the difference: the interval treats GARCH's RMSE as a fixed number "
         "and ignores that both models were scored on the same days, which "
-        "only a paired test on the GARCH forecasts could account for."
+        "the paired Diebold-Mariano test below accounts for."
     )
 else:
     garch_ci_text = (
         "The GARCH RMSE falls outside the LSTM interval, which points to a "
-        "real difference, though only a paired test on the GARCH forecasts "
-        "could confirm it."
+        "real difference; the paired Diebold-Mariano test below checks it."
     )
 
 display(Markdown(f"""
 | Model | RMSE | 95% CI (block bootstrap) | Width |
 |---|---|---|---|
 | Persistence | {pers_rmse_check:.6f} | [{pers_ci[0]:.6f}, {pers_ci[1]:.6f}] | {pers_ci[1] - pers_ci[0]:.6f} |
-| {GARCH_LABEL} | {GARCH_RMSE:.6f} | (not computed — see NB05) | — |
+| {GARCH_LABEL} | {GARCH_RMSE:.6f} | [{garch_ci[0]:.6f}, {garch_ci[1]:.6f}] | {garch_ci[1] - garch_ci[0]:.6f} |
 | MLP ({MLP_HIDDEN} hidden) | {mlp_rmse:.6f} | [{mlp_ci[0]:.6f}, {mlp_ci[1]:.6f}] | {mlp_ci[1] - mlp_ci[0]:.6f} |
 | LSTM ({LSTM_UNITS} units) | {lstm_rmse:.6f} | [{lstm_ci[0]:.6f}, {lstm_ci[1]:.6f}] | {lstm_ci[1] - lstm_ci[0]:.6f} |
 
@@ -1474,8 +1488,7 @@ primary seed ({SEED}).
 
 {lstm_mlp_ci_text} {garch_ci_text}
 
-Computing an equivalent interval for GARCH requires its walk-forward error
-series from Notebook 05.
+The GARCH interval uses the walk-forward forecasts Notebook 05 exports.
 """))
 ```
 
@@ -1484,17 +1497,16 @@ series from Notebook 05.
 | Model | RMSE | 95% CI (block bootstrap) | Width |
 |---|---|---|---|
 | Persistence | 0.007562 | [0.006327, 0.008864] | 0.002536 |
-| GJR-GARCH(1,1,1) — skewed Student's t | 0.005236 | (not computed — see NB05) | — |
+| GJR-GARCH(1,1,1) — skewed Student's t | 0.005236 | [0.004475, 0.006030] | 0.001555 |
 | MLP (64 hidden) | 0.007433 | [0.006303, 0.008682] | 0.002379 |
 | LSTM (32 units) | 0.005350 | [0.004561, 0.006174] | 0.001613 |
 
 Based on 2,000 bootstrap replications with 21-day blocks, on the
 primary seed (42).
 
-The LSTM and MLP intervals do not overlap, which points to a real difference; the paired Diebold-Mariano test below gives the formal comparison. The GARCH RMSE falls inside the LSTM interval. That is not a test of the difference: the interval treats GARCH's RMSE as a fixed number and ignores that both models were scored on the same days, which only a paired test on the GARCH forecasts could account for.
+The LSTM and MLP intervals do not overlap, which points to a real difference; the paired Diebold-Mariano test below gives the formal comparison. The GARCH RMSE falls inside the LSTM interval. That is not a test of the difference: the interval treats GARCH's RMSE as a fixed number and ignores that both models were scored on the same days, which the paired Diebold-Mariano test below accounts for.
 
-Computing an equivalent interval for GARCH requires its walk-forward error
-series from Notebook 05.
+The GARCH interval uses the walk-forward forecasts Notebook 05 exports.
 
 
 
@@ -1532,18 +1544,48 @@ dm_lp, p_lp = diebold_mariano_hac(pers_errors, lstm_errors)
 dm_mp, p_mp = diebold_mariano_hac(pers_errors, mlp_errors)
 dm_lm, p_lm = diebold_mariano_hac(mlp_errors, lstm_errors)
 
+# GARCH against each network. A positive statistic means the network is more
+# accurate, a negative one that GARCH is.
+dm_lg, p_lg = diebold_mariano_hac(garch_errors, lstm_errors)
+dm_mg, p_mg = diebold_mariano_hac(garch_errors, mlp_errors)
+dm_lg_by_seed = {
+    s: diebold_mariano_hac(garch_errors, actual - np.asarray(runs[s]['lstm_forecasts']))
+    for s in SEED_LIST
+}
+lg_sig_seeds = sum(p < 0.05 for _, p in dm_lg_by_seed.values())
+lg_garch_ahead_seeds = sum(stat < 0 for stat, _ in dm_lg_by_seed.values())
+
+if p_lg < 0.05:
+    lg_text = (f"On the primary seed, GARCH is significantly more accurate than the "
+               f"LSTM (DM = {dm_lg:.3f}, {fmt_p(p_lg)})." if dm_lg < 0 else
+               f"On the primary seed, the LSTM is significantly more accurate than "
+               f"GARCH (DM = {dm_lg:.3f}, {fmt_p(p_lg)}).")
+else:
+    lg_text = (f"On the primary seed, the test cannot separate GARCH from the LSTM "
+               f"(DM = {dm_lg:.3f}, {fmt_p(p_lg)}).")
+seed_rows = '; '.join(f"seed {s}: DM = {stat:.3f}, {fmt_p(p)}"
+                      for s, (stat, p) in dm_lg_by_seed.items())
+
 display(Markdown(f"""
 | Comparison | DM statistic | p-value | Significant at 5%? |
 |---|---|---|---|
 | LSTM vs Persistence | {dm_lp:.3f} | {fmt_p(p_lp, label=False)} | {'Yes' if p_lp < 0.05 else 'No'} |
 | MLP vs Persistence | {dm_mp:.3f} | {fmt_p(p_mp, label=False)} | {'Yes' if p_mp < 0.05 else 'No'} |
 | LSTM vs MLP | {dm_lm:.3f} | {fmt_p(p_lm, label=False)} | {'Yes' if p_lm < 0.05 else 'No'} |
+| LSTM vs {GARCH_LABEL} | {dm_lg:.3f} | {fmt_p(p_lg, label=False)} | {'Yes' if p_lg < 0.05 else 'No'} |
+| MLP vs {GARCH_LABEL} | {dm_mg:.3f} | {fmt_p(p_mg, label=False)} | {'Yes' if p_mg < 0.05 else 'No'} |
 
-The variance estimator uses a Newey-West (Bartlett kernel) correction for
-autocorrelation in the loss differential. A direct neural-network-versus-GARCH
-test requires the GARCH forecast series from Notebook 05, which is not
-currently exported.
+A positive statistic means the first model in the row is more accurate. The
+variance estimator uses a Newey-West (Bartlett kernel) correction for
+autocorrelation in the loss differential. The GARCH rows use the walk-forward
+forecasts Notebook 05 exports, scored against the same target on the same
+{TEST_SIZE} days.
+
+{lg_text} Across the {len(SEED_LIST)} seeds, GARCH had the lower squared error
+on {lg_garch_ahead_seeds} and the difference was significant at 5% on
+{lg_sig_seeds} ({seed_rows}).
 """))
+
 ```
 
 
@@ -1553,11 +1595,18 @@ currently exported.
 | LSTM vs Persistence | 5.857 | < 0.0001 | Yes |
 | MLP vs Persistence | 0.401 | 0.6886 | No |
 | LSTM vs MLP | 7.498 | < 0.0001 | Yes |
+| LSTM vs GJR-GARCH(1,1,1) — skewed Student's t | -1.090 | 0.2756 | No |
+| MLP vs GJR-GARCH(1,1,1) — skewed Student's t | -6.898 | < 0.0001 | Yes |
 
-The variance estimator uses a Newey-West (Bartlett kernel) correction for
-autocorrelation in the loss differential. A direct neural-network-versus-GARCH
-test requires the GARCH forecast series from Notebook 05, which is not
-currently exported.
+A positive statistic means the first model in the row is more accurate. The
+variance estimator uses a Newey-West (Bartlett kernel) correction for
+autocorrelation in the loss differential. The GARCH rows use the walk-forward
+forecasts Notebook 05 exports, scored against the same target on the same
+252 days.
+
+On the primary seed, the test cannot separate GARCH from the LSTM (DM = -1.090, p = 0.2756). Across the 3 seeds, GARCH had the lower squared error
+on 3 and the difference was significant at 5% on
+0 (seed 42: DM = -1.090, p = 0.2756; seed 43: DM = -1.293, p = 0.1960; seed 44: DM = -0.981, p = 0.3267).
 
 
 
@@ -1621,19 +1670,19 @@ one fit suffices.
 |---|---|---|---|
 | Persistence | 0 s | 0 s | — |
 | GJR-GARCH(1,1,1) — skewed Student's t | (see NB05) | (no seed, one fit suffices) | — |
-| MLP (64 hidden) | 238 s | 635 s | 33 |
-| LSTM (32 units) | 907 s | 1705 s | 51 |
+| MLP (64 hidden) | 211 s | 588 s | 33 |
+| LSTM (32 units) | 799 s | 1524 s | 51 |
 
-Total wall clock for the walk-forward across all seeds: 2358 s.
+Total wall clock for the walk-forward across all seeds: 2129 s.
 
 ### Inference speed (252 observations)
 
 | Model | Time |
 |---|---|
-| Persistence | 0.14 ms |
+| Persistence | 0.10 ms |
 | GJR-GARCH(1,1,1) — skewed Student's t | (see NB05) |
-| MLP (64 hidden) | 78.4 ms |
-| LSTM (32 units) | 100.0 ms |
+| MLP (64 hidden) | 74.3 ms |
+| LSTM (32 units) | 97.6 ms |
 
 The multi-seed column is the honest training cost. A model whose forecasts
 depend on an arbitrary seed has to be trained under several seeds before that
@@ -2534,8 +2583,8 @@ last row shows how far an equally valid seed moved RMSE. {tradeoff_note}
 | RMSE (primary seed) | 0.005236 | 0.007433 | 0.005350 |
 | RMSE range across seeds | not applicable | 0.007379 to 0.007608 | 0.005350 to 0.005407 |
 | Trainable parameters | 6 | 13,569 | 5,537 |
-| Training time | (see NB05) | 238 s per seed | 907 s per seed |
-| Inference (252 obs) | (see NB05) | 78 ms | 100 ms |
+| Training time | (see NB05) | 211 s per seed | 799 s per seed |
+| Inference (252 obs) | (see NB05) | 74 ms | 98 ms |
 | Interpretability | Each parameter maps to a financial mechanism | Black box | Black box |
 | Dependencies | `arch` (built on NumPy and SciPy) | TensorFlow | TensorFlow |
 | Seed sensitivity | None: no seed to choose | 3.10% RMSE spread across seeds | 1.06% RMSE spread across seeds |
@@ -2725,10 +2774,19 @@ gap_max = lstm_garch_rel_by_seed.max() * 100
 mae_gap = (lstm_mae - GARCH_MAE) / GARCH_MAE * 100
 mae_note = (f"On MAE, the primary-seed LSTM is {abs(mae_gap):.1f}% "
             f"{'lower' if mae_gap < 0 else 'higher'} than GARCH.")
+if p_lg < 0.05:
+    dm_garch_note = (("A Diebold-Mariano test on the paired forecasts finds GARCH "
+                      "significantly more accurate than the primary-seed LSTM ")
+                     if dm_lg < 0 else
+                     ("A Diebold-Mariano test on the paired forecasts finds the "
+                      "primary-seed LSTM significantly more accurate than GARCH "))
+else:
+    dm_garch_note = ("A Diebold-Mariano test on the paired forecasts cannot "
+                     "separate GARCH from the primary-seed LSTM ")
+dm_garch_note += (f"(DM = {dm_lg:.3f}, {fmt_p(p_lg)}), and the difference is "
+                  f"significant on {lg_sig_seeds} of {len(SEED_LIST)} seeds.")
 sig_note = (
-    "No network has been tested against GARCH for significance, because "
-    "Notebook 05 does not export the forecast series a Diebold-Mariano test "
-    "needs. The GARCH RMSE "
+    dm_garch_note + " The GARCH RMSE "
     f"{'falls inside' if garch_in_lstm_ci else 'falls outside'} the "
     "primary-seed LSTM's 95% block-bootstrap interval."
 )
@@ -2821,7 +2879,7 @@ forecasting model.
 
 The choice rests on accuracy and on auditability. On RMSE, the primary
 ranking metric, the LSTM's 3 seeds were 2.2% to
-3.3% above GARCH's. On MAE, the primary-seed LSTM is 2.8% lower than GARCH. No network has been tested against GARCH for significance, because Notebook 05 does not export the forecast series a Diebold-Mariano test needs. The GARCH RMSE falls inside the primary-seed LSTM's 95% block-bootstrap interval. On auditability,
+3.3% above GARCH's. On MAE, the primary-seed LSTM is 2.8% lower than GARCH. A Diebold-Mariano test on the paired forecasts cannot separate GARCH from the primary-seed LSTM (DM = -1.090, p = 0.2756), and the difference is significant on 0 of 3 seeds. The GARCH RMSE falls inside the primary-seed LSTM's 95% block-bootstrap interval. On auditability,
 GARCH returns the same coefficients every time it is fitted, each one maps to a financial mechanism, and it has no seed to choose. The networks reproduce their forecasts once their seed is fixed, but the forecasts depend on that seed: the LSTM's walk-forward RMSE moved 1.06% across runs differing only in seed, above the materiality threshold, and nothing in the data says which seed to report. A risk figure that rests on an arbitrary choice needs that choice defended, and GARCH leaves none to defend.
 
 The MLP was included as a control for whether the features alone carry
@@ -2922,6 +2980,14 @@ metrics['notebook_06'] = {
     'dm_pval_mlp_pers':       float(p_mp),
     'dm_stat_lstm_mlp':       float(dm_lm),
     'dm_pval_lstm_mlp':       float(p_lm),
+    'dm_stat_lstm_garch':     float(dm_lg),
+    'dm_pval_lstm_garch':     float(p_lg),
+    'dm_stat_mlp_garch':      float(dm_mg),
+    'dm_pval_mlp_garch':      float(p_mg),
+    'dm_lstm_garch_by_seed':  {str(s): [float(stat), float(p)]
+                               for s, (stat, p) in dm_lg_by_seed.items()},
+    'dm_lstm_garch_sig_seeds': int(lg_sig_seeds),
+    'rmse_ci_garch':          [float(garch_ci[0]), float(garch_ci[1])],
     'rmse_ci_lstm':           [float(lstm_ci[0]), float(lstm_ci[1])],
     'rmse_ci_mlp':            [float(mlp_ci[0]), float(mlp_ci[1])],
     'rmse_ci_persistence':    [float(pers_ci[0]), float(pers_ci[1])],
@@ -2957,9 +3023,9 @@ for k, v in metrics['notebook_06'].items():
     print(f'  {k}: {v}')
 ```
 
-    Predictions saved to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\nb06_predictions.parquet
+    Predictions saved to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\nb06_predictions.parquet
     
-    Exported notebook_06 metrics to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\locked_metrics.json
+    Exported notebook_06 metrics to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\locked_metrics.json
       primary_seed: 42
       seed_list: [42, 43, 44]
       lstm_units: 32
@@ -3002,6 +3068,13 @@ for k, v in metrics['notebook_06'].items():
       dm_pval_mlp_pers: 0.6885574864472555
       dm_stat_lstm_mlp: 7.49751286466887
       dm_pval_lstm_mlp: 6.504009340650921e-14
+      dm_stat_lstm_garch: -1.0901479659198319
+      dm_pval_lstm_garch: 0.27564797010559916
+      dm_stat_mlp_garch: -6.898057815755839
+      dm_pval_mlp_garch: 5.271829256140599e-12
+      dm_lstm_garch_by_seed: {'42': [-1.0901479659198319, 0.27564797010559916], '43': [-1.2929303410288402, 0.19603515256571424], '44': [-0.9806934959247539, 0.32674391223038646]}
+      dm_lstm_garch_sig_seeds: 0
+      rmse_ci_garch: [0.004474869713186446, 0.006029509810727518]
       rmse_ci_lstm: [0.004561323546166761, 0.006174278804138589]
       rmse_ci_mlp: [0.006303326288139247, 0.008682298465002148]
       rmse_ci_persistence: [0.006327485030820103, 0.00886358272659801]
@@ -3015,13 +3088,13 @@ for k, v in metrics['notebook_06'].items():
       worst_miss_error: 0.023317469193839674
       worst_miss_regime: Normal
       top_feature: vol_ratio_10_60
-      wf_total_time_s: 2357.8
-      wf_lstm_time_s: 906.9
-      wf_mlp_time_s: 237.7
+      wf_total_time_s: 2128.7
+      wf_lstm_time_s: 798.9
+      wf_mlp_time_s: 211.1
       avg_epochs_lstm: 50.6
       avg_epochs_mlp: 33.2
-      lstm_inference_ms: 100.01
-      mlp_inference_ms: 78.4
+      lstm_inference_ms: 97.61
+      mlp_inference_ms: 74.34
       tf_version: 2.21.0
       garch_persistence_used: 0.978945261996311
     

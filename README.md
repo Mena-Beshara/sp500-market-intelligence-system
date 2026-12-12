@@ -19,32 +19,32 @@ The work runs across eight sequential Jupyter notebooks, NB01 to NB08, with walk
 | Forecast target | Next-day volatility, scored against the absolute daily log return |
 | Production model | GJR-GARCH(1,1,1) with skewed Student's t innovations, selected by AIC |
 | Evaluation | Walk-forward over the final 252 trading days, refit every 21 days on an expanding window |
-| Status | NB05, NB06 and NB07 run on the skewed model. NB08 still uses the symmetric Student's t and is being updated |
+| Status | All notebooks run on the skewed model, chosen on the days before the test window. NB08's VaR backtest passes at 95% and 99% |
 
 ## Current status
 
-The project is closing a change of production model. NB08's VaR backtest rejected the symmetric Student's t model at both the 95% and 99% levels, and in NB05's symmetric fit **49** standardised residuals fell below the lower 0.5% cut-off against **6** above the upper one (binomial p < **0.0001**), so I added a skewed Student's t as a fifth candidate in NB05 and the project's AIC rule selected it. NB05, NB06 and NB07 now run on the skewed model. NB08 does not yet, so its section and the report excerpt below show symmetric-model results, and the BREACH status stands until NB08 computes VaR from the skewed quantiles.
+The change of production model is complete. NB08's VaR backtest rejected the earlier symmetric Student's t model at both the 95% and 99% levels, and in NB05's symmetric fit **49** standardised residuals fell below the lower 0.5% cut-off against **6** above the upper one (binomial p < **0.0001**), so I added a skewed Student's t as a fifth candidate in NB05. The project's AIC rule, applied to the **6,189** days before the test window, selected it. NB05 to NB08 now run on the skewed model, NB08 reads the model and its distribution from NB05 instead of typing them in, and its VaR backtest passes at both levels, so the monitoring status is OK.
 
 ## What the system produces
 
-NB08 refits the production model on the full sample, classifies the regime and assembles the Daily Market Risk Report, which it exports to [`reports/risk_report.json`](reports/risk_report.json). This excerpt is the last NB08 run, as of 2026-09-25, which still used the symmetric Student's t model:
+NB08 refits the production model on the full sample, classifies the regime and assembles the Daily Market Risk Report, which it exports to [`reports/risk_report.json`](reports/risk_report.json). This excerpt is the last NB08 run, as of 2026-09-25:
 
 ```text
 Daily Market Risk Report, as of 2026-09-25 (excerpt)
 
-Model                   GJR-GARCH(1,1,1), Student's t
-Next-day volatility     0.6446% daily, 10.23% annualised
-Historical percentile   25th
-Regime                  Calm, less than 0.01 percentage points below the Normal threshold
+Model                   GJR-GARCH(1,1,1), skewed Student's t
+Next-day volatility     0.6384% daily, 10.13% annualised
+Historical percentile   24th
+Regime                  Calm, 0.05 percentage points below the Normal threshold
 Trend                   falling against 1 week ago and 1 month ago
-Daily VaR               0.9772% at 95%, 1.5847% at 99%
-Anomaly check           not run in this execution
-VaR backtest            rejected at 95% and at 99%
-Monitoring status       BREACH
+Daily VaR               1.0552% at 95%, 1.7227% at 99%
+Anomaly check           no flag, standardised residual +0.73 (1% cut-offs -3.214 and +2.618)
+VaR backtest            consistent at 95% and at 99%
+Monitoring status       OK
 Allocation multiplier   1.0x (Calm)
 ```
 
-The full report also splits the forecast into its GARCH terms and carries the calibration and monitoring checks. The anomaly flag from NB07 is designed to join it, but that run looked for column names NB07 does not write, so the flag was never read; the fix is part of the NB08 update. The weekly contribution is sized by the regime observed on the previous Friday, so the signal never uses the week it sizes. The investor also records the intended contribution in a decision log before opening the report, which makes the gap between intention and action measurable.
+The full report also splits the forecast into its GARCH terms and carries the calibration and monitoring checks. It reads NB07's anomaly flag and z-score for the latest session, and stops with an error if NB07's file, a column or the date is missing, rather than publishing a report without the check. The weekly contribution is sized by the regime observed on the previous Friday, so the signal never uses the week it sizes. The investor also records the intended contribution in a decision log before opening the report, which makes the gap between intention and action measurable.
 
 ## How the pipeline fits together
 
@@ -90,7 +90,7 @@ On an 80/20 chronological split, with **1,289** test days from 2021-08-06 to 202
 
 ### GJR-GARCH beats persistence, and its lead over EWMA is not significant
 
-NB05 fits five specifications in sequence, each changing one assumption: ARCH(1), GARCH(1,1) with Normal and then Student's t innovations, and GJR-GARCH(1,1,1) with Student's t and then skewed Student's t. AIC selects the skewed model, **74.08** points ahead of the symmetric one. Its skew parameter is λ = **-0.1496** (p < **0.0001**), so large falls are more likely than large rises of the same size, and η = **7.49** sets its tail thickness.
+NB05 fits five specifications in sequence, each changing one assumption: ARCH(1), GARCH(1,1) with Normal and then Student's t innovations, and GJR-GARCH(1,1,1) with Student's t and then skewed Student's t. The choice is made on the **6,189** days before the test window (2001-02-13 to 2025-09-24), so it uses none of the days the forecasts are scored on. AIC selects the skewed model there, **69.15** points ahead of the symmetric one, and the full-sample fits rank all five in the same order (**74.08** points between the top two). Its skew parameter is λ = **-0.1496** (p < **0.0001**), so large falls are more likely than large rises of the same size, and η = **7.49** sets its tail thickness.
 
 Over the final 252 trading days (2025-09-25 to 2026-09-25), refit every 21 days on an expanding window, the selected model's RMSE of **0.005236** is **30.8%** below the persistence benchmark's **0.007562**, and a Diebold-Mariano test with Newey-West variance returns **5.510** (p < **0.0001**). Against EWMA with the RiskMetrics decay factor of 0.94, the industry-standard naive forecast, its RMSE is **2.42%** lower than EWMA's **0.005366**, but the difference is not significant at 5% (Diebold-Mariano **1.768**, p = **0.0770**). QLIKE ranks the two the same way, **1.6354** against **1.6963**, and again the difference is not significant (Diebold-Mariano **1.617**, p = **0.1059**). RMSE scores each forecast as an expected absolute return, converted from the forecaster's standard deviation with its own distribution's factor, and QLIKE scores the variance forecasts directly. The symmetric runner-up scores **0.005233**, **0.06%** better than the winner. The two share a variance specification and differ in the tails, which a test dominated by typical days barely reaches, so the tail comparison falls to the VaR backtest in NB08.
 
@@ -100,9 +100,9 @@ The regime classifier cuts the selected model's full-sample annualised condition
 
 ### No network beats GARCH on any seed
 
-NB06 runs an LSTM (32 units, 5,537 parameters) and a feed-forward MLP (64 hidden units, 13,569 parameters) through the same 252-day walk-forward, on ten features with a 21-day lookback, repeated over seeds 42, 43 and 44. Against GARCH's RMSE of **0.005236**, from 6 estimated parameters besides the constant mean, the LSTM scored **0.005350** to **0.005407** across the three seeds: **2.2%** to **3.3%** higher, beyond the 1% materiality threshold on every seed. The MLP scored **0.007379** to **0.007608**. On MAE the primary-seed LSTM is **2.8%** lower than GARCH (**0.003894** against **0.004005**), and GARCH's RMSE falls inside the LSTM's 95% block-bootstrap interval of **0.004561** to **0.006174**. No network has been tested against GARCH for significance, because NB05 does not export the forecast series a Diebold-Mariano test needs. Against persistence, the LSTM's RMSE is **29.2%** lower (Diebold-Mariano **5.857**, p < **0.0001**), while the MLP's **1.7%** improvement is not significant (Diebold-Mariano **0.401**, p = **0.6886**).
+NB06 runs an LSTM (32 units, 5,537 parameters) and a feed-forward MLP (64 hidden units, 13,569 parameters) through the same 252-day walk-forward, on ten features with a 21-day lookback, repeated over seeds 42, 43 and 44. Against GARCH's RMSE of **0.005236**, from 6 estimated parameters besides the constant mean, the LSTM scored **0.005350** to **0.005407** across the three seeds: **2.2%** to **3.3%** higher, beyond the 1% materiality threshold on every seed. The MLP scored **0.007379** to **0.007608**. On MAE the primary-seed LSTM is **2.8%** lower than GARCH (**0.003894** against **0.004005**), and GARCH's RMSE falls inside the LSTM's 95% block-bootstrap interval of **0.004561** to **0.006174** (GARCH's own interval is **0.004475** to **0.006030**). A paired Diebold-Mariano test on NB05's exported forecasts does not separate the two: GARCH has the lower squared error on all three seeds, but the gap is not significant on any of them (primary seed **-1.090**, p = **0.2756**; the other seeds p = **0.1960** and **0.3267**; a negative value favours GARCH). Against the MLP, GARCH is significantly more accurate (Diebold-Mariano **-6.898**, p < **0.0001**). Against persistence, the LSTM's RMSE is **29.2%** lower (Diebold-Mariano **5.857**, p < **0.0001**), while the MLP's **1.7%** improvement is not significant (Diebold-Mariano **0.401**, p = **0.6886**).
 
-Earlier runs seeded NumPy and TensorFlow but not Python's random module, which Keras 3 uses to seed weight initialisation and dropout, so each run started from different weights and every seed's score moved between runs. Each refit is now seeded through all three, and four runs with the same training code agreed on every exported result apart from run times. What remains is the choice of seed: LSTM RMSE spans **1.06%** across the three seeds, and nothing in the data says which seed to report. GARCH had lower RMSE on every seed, has no seed to choose, and each of its parameters maps to a financial mechanism, so it remains the production model. The MLP was included as a control for whether the features alone carry the signal, but its calibration slope of **-0.064** means its forecasts did not rise with realised moves, so the LSTM's significant lead over it (Diebold-Mariano **7.498**, p < **0.0001**) shows which forecasts were better, not why.
+Earlier runs seeded NumPy and TensorFlow but not Python's random module, which Keras 3 uses to seed weight initialisation and dropout, so each run started from different weights and every seed's score moved between runs. Each refit is now seeded through all three, and four runs with the same training code agreed on every exported result apart from run times. What remains is the choice of seed: LSTM RMSE spans **1.06%** across the three seeds, and nothing in the data says which seed to report. GARCH had lower RMSE on every seed, though not by a significant margin, has no seed to choose, and each of its parameters maps to a financial mechanism, so it remains the production model. The MLP was included as a control for whether the features alone carry the signal, but its calibration slope of **-0.064** means its forecasts did not rise with realised moves, so the LSTM's significant lead over it (Diebold-Mariano **7.498**, p < **0.0001**) shows which forecasts were better, not why.
 
 ### Anomaly flags measure model surprise
 
@@ -110,9 +110,11 @@ NB07 now runs on the skewed model. It flags days whose standardised residual fal
 
 Only **3** of the 67 flags fall inside the three stress windows (the 2008 financial crisis, the COVID crash and the 2022 rate-hike onset), in line with the **4.8%** of trading days those windows cover (p = **1.0000**). The flag therefore measures model surprise, and crisis identification stays with the regime classifier. Two further checks qualify it. The flag rate differs across volatility regimes (chi-square = **15.14**, 3 degrees of freedom, p = **0.0017**): Calm days are flagged **30** times against **16.8** expected (p = **0.0029**), so the nominal 1% rate is approximate. The flags do not cluster in time (Ljung-Box at 21 lags, Q = **14.81**, p = **0.8322**).
 
-### The risk report audits itself, and the VaR fails
+### The risk report audits itself, and the VaR now passes
 
-NB08 has not yet been rerun on the skewed model. On the symmetric model, it refits on the full sample, classifies the regime, computes parametric VaR and backtests it over **6,441** days. The 95% VaR was breached on **407** days against **322.1** expected, a rate of **6.32%** (Kupiec LR = **21.85**, p < **0.0001**). The 99% VaR was breached on **93** days against **64.4**, a rate of **1.44%** (LR = **11.27**, p = **0.0008**). Both levels reject, and the breaches run above the nominal rate, so the symmetric model understates downside risk. The monitoring section turns each validation metric into a stay-in-service band, and the result is the BREACH status described under [Current status](#current-status).
+NB08 refits the production model on the full sample, classifies the regime, computes parametric VaR from the skewed Student's t quantiles and backtests it over **6,441** days. The 95% VaR was breached on **342** days against **322.1** expected, a rate of **5.31%** (Kupiec LR = **1.28**, p = **0.259**). The 99% VaR was breached on **68** days against **64.4**, a rate of **1.06%** (LR = **0.20**, p = **0.656**). Neither level rejects. Under the earlier symmetric Student's t, the same backtest gave **407** and **93** breaches and rejected at both levels (p < **0.0001** and p = **0.0008**), so the skewed tails fixed the understated downside risk the backtest had found.
+
+The point forecast passes its checks too: the forecast bias is **-0.6%** of the mean absolute return, the Mincer-Zarnowitz slope (actual moves regressed on forecasts, where 1 means well scaled) is **1.000**, and the worst gap between nominal and actual coverage in the probability integral transform is **1.1%**. The earlier run's bias of **-19.2%** and slope of **0.850** came partly from a units error: NB08 converted volatility into an expected absolute move with a factor about 17% too large, and it now uses the fitted distribution's own factor, **0.7631**. The monitoring section turns each validation metric into a stay-in-service band, and all five sit inside their bands, so the status is OK. These checks use full-sample parameters, so they test the model's specification rather than a live record (see [Limitations](#limitations)).
 
 ## Allocation design
 
@@ -145,6 +147,7 @@ sp500-market-intelligence-system/
 │   ├── sp500_cleaned.parquet     validated prices and log returns, also as .csv
 │   ├── sp500_eda_enriched.parquet  EDA columns from NB01, also as .csv
 │   ├── sp500_features.parquet    modelling frame from NB03
+│   ├── nb05_predictions.parquet  GARCH walk-forward forecasts
 │   ├── nb06_predictions.parquet
 │   ├── nb07_anomalies.parquet
 │   └── nb08_risk_report.parquet
@@ -164,7 +167,7 @@ conda env create -f environment.yml
 conda activate sp500-intel
 ```
 
-Run the notebooks in order from 01 to 08, restarting the kernel before each. Only NB01 downloads data, and it fixes the as-of date at the last complete NYSE session, so a fresh run uses newer data and every figure in `data/locked_metrics.json` will move. This README reports runs on data as of 2026-09-25. NB06 is the slow step: its three-seed walk-forward took **2,358** seconds on CPU in the run reported here. Its results reproduce exactly when it is rerun on the same machine and library versions, and can differ on other hardware or versions. NB06, NB07 and NB08 read parameters that NB05 exports, so rerun every notebook after the one you change. To execute a notebook without opening it:
+Run the notebooks in order from 01 to 08, restarting the kernel before each. Only NB01 downloads data, and it fixes the as-of date at the last complete NYSE session, so a fresh run uses newer data and every figure in `data/locked_metrics.json` will move. This README reports runs on data as of 2026-09-25. NB06 is the slow step: its three-seed walk-forward took **2,129** seconds on CPU in the run reported here. Its results reproduce exactly when it is rerun on the same machine and library versions, and can differ on other hardware or versions. NB06, NB07 and NB08 read parameters that NB05 exports, so rerun every notebook after the one you change. To execute a notebook without opening it:
 
 ```bash
 jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 notebooks/06_deep_learning_comparison.ipynb
@@ -190,7 +193,6 @@ jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeou
 
 ## Roadmap
 
-- Finish the skewed Student's t release in NB08: fit the specification NB05 selected, compute VaR from the skewed quantiles, read the anomaly flag NB07 writes, then rerun and refresh the report.
 - Present the allocation multipliers in NB08 as a fixed policy choice, and relabel or remove the in-sample comparison in section 13.
 - Move reusable logic into a `src/` package (data ingestion and validation, feature engineering, GARCH fitting, regime classification and signal generation) with unit tests in `tests/`.
 - After the core project: the multiplier-schedule backtest in its own notebook, outside the 01 to 08 pipeline, with GARCH parameters and regime cut-offs estimated only from data available at each date.

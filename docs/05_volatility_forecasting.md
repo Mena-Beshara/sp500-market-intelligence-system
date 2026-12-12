@@ -793,8 +793,8 @@ print(res_arch1.summary())
     Distribution:                  Normal   AIC:                           19630.3
     Method:            Maximum Likelihood   BIC:                           19650.6
                                             No. Observations:                 6441
-    Date:                Mon, Nov 16 2026   Df Residuals:                     6440
-    Time:                        12:23:49   Df Model:                            1
+    Date:                Sat, Dec 12 2026   Df Residuals:                     6440
+    Time:                        12:09:10   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1011,8 +1011,8 @@ print(res_garch11.summary())
     Distribution:                  Normal   AIC:                           17487.0
     Method:            Maximum Likelihood   BIC:                           17514.1
                                             No. Observations:                 6441
-    Date:                Mon, Nov 16 2026   Df Residuals:                     6440
-    Time:                        12:23:50   Df Model:                            1
+    Date:                Sat, Dec 12 2026   Df Residuals:                     6440
+    Time:                        12:09:11   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1275,8 +1275,8 @@ print(res_garch11_t.summary())
     Distribution:      Standardized Student's t   AIC:                           17180.7
     Method:                  Maximum Likelihood   BIC:                           17214.5
                                                   No. Observations:                 6441
-    Date:                      Mon, Nov 16 2026   Df Residuals:                     6440
-    Time:                              12:23:50   Df Model:                            1
+    Date:                      Sat, Dec 12 2026   Df Residuals:                     6440
+    Time:                              12:09:11   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1611,8 +1611,8 @@ print(res_gjr.summary())
     Distribution:      Standardized Student's t   AIC:                           16964.5
     Method:                  Maximum Likelihood   BIC:                           17005.1
                                                   No. Observations:                 6441
-    Date:                      Mon, Nov 16 2026   Df Residuals:                     6440
-    Time:                              12:23:51   Df Model:                            1
+    Date:                      Sat, Dec 12 2026   Df Residuals:                     6440
+    Time:                              12:09:11   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1885,8 +1885,8 @@ print(res_gjr_skewt.summary())
     Distribution:      Standardized Skew Student's t   AIC:                           16890.4
     Method:                       Maximum Likelihood   BIC:                           16937.8
                                                        No. Observations:                 6441
-    Date:                           Mon, Nov 16 2026   Df Residuals:                     6440
-    Time:                                   12:23:51   Df Model:                            1
+    Date:                           Sat, Dec 12 2026   Df Residuals:                     6440
+    Time:                                   12:09:12   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -2036,33 +2036,87 @@ model.
 ```python
 show_model_table()
 
-comparison = pd.DataFrame(model_results).T.sort_values('aic')
+# The table above ranks the full-sample fits. They include the 252 days the
+# walk-forward test in section 6 scores, so they describe the data but do not
+# choose the model. Selection refits every candidate on the days before the
+# test window opens, so the choice of specification uses no test-window data.
+comparison_full = pd.DataFrame(model_results).T.sort_values('aic')
+full_best_label = comparison_full.index[0]
+full_gap_aic = float(comparison_full['aic'].iloc[1] - comparison_full['aic'].iloc[0])
+
+test_size = 252
+n_select = len(returns_scaled) - test_size
+returns_select = returns_scaled.iloc[:n_select]
+select_start = returns_select.index.min().date()
+select_end = returns_select.index.max().date()
+
+selection_rows = {}
+for label, spec in model_specs.items():
+    res_sel = arch_model(returns_select, **spec).fit(disp='off')
+    selection_rows[label] = {
+        'log_likelihood': float(res_sel.loglikelihood),
+        'aic': float(res_sel.aic),
+        'bic': float(res_sel.bic),
+        'n_params': int(res_sel.params.shape[0]),
+        'converged': bool(res_sel.convergence_flag == 0),
+    }
+comparison = pd.DataFrame.from_dict(selection_rows, orient='index').sort_values('aic')
+comparison['delta_aic'] = comparison['aic'] - comparison['aic'].min()
+display(comparison)
+
+not_converged = list(comparison.index[~comparison['converged']])
+assert not not_converged, f'Selection fits did not converge: {not_converged}'
+
 best_label = comparison.index[0]
-best_spec = model_specs[best_label]
-best_res = model_objects[best_label]
-
-# The runner-up is whichever specification ranks second by AIC, so the label
-# stays correct on every rerun. It sits the out-of-sample test in section 6.
 runnerup_label = comparison.index[1]
+best_spec = model_specs[best_label]
+# Later sections use the selected specification's full-sample fit.
+best_res = model_objects[best_label]
+selection_gap_aic = float(comparison['delta_aic'].iloc[1])
+selection_agrees = best_label == full_best_label
+order_agrees = list(comparison.index) == list(comparison_full.index)
 
+print(f'Selection sample: {n_select:,} days, {select_start} to {select_end}')
 print(f'Selected specification: {best_label}')
 print(f'Runner-up:              {runnerup_label}')
+print(f'Same leader on the full sample: {selection_agrees}; same order: {order_agrees}')
+
+if selection_agrees and order_agrees:
+    agree_text = (f"The full-sample fits rank all {len(comparison)} specifications in "
+                  f"the same order, with the leader {full_gap_aic:,.2f} points ahead, "
+                  "so including the test days does not change the choice.")
+elif selection_agrees:
+    agree_text = (f"The full-sample fits pick the same leader, {full_gap_aic:,.2f} "
+                  "points ahead, though lower places differ, so including the test "
+                  "days does not change the choice.")
+else:
+    agree_text = (f"The full-sample fits would have picked **{full_best_label}** "
+                  "instead, so including the test days would have changed the "
+                  "choice. The selection made before the test window is the one used.")
 
 display(Markdown(f"""
-The table ranks all {len(comparison)} fits by AIC; **{best_label}** leads and
-advances to forecast evaluation, the regime classifier, and the risk summary,
-with **{runnerup_label}** in second place. Two caveats keep this honest. These
-are in-sample statistics computed on the same data the models were fitted to,
-and the AIC comparison is valid only because every model was fitted on the
-same scaled series, so the rescaling constant cancels. The delta columns
-restate the ranking in relative terms: delta_aic is each model's AIC distance
-from the leader, and by the Burnham and Anderson guideline a distance above
-10 means essentially no support for the trailing model.
+The first table ranks all {len(comparison_full)} fits on the full sample of
+{len(returns_scaled):,} days. Those fits include the {test_size} days that the
+walk-forward test in section 6 scores, so they describe the data but are not
+used to choose. The second table refits every candidate on the first
+{n_select:,} days ({select_start} to {select_end}), the history available
+before the test window opens, and the choice is made there: **{best_label}**
+leads by {selection_gap_aic:,.2f} AIC points over **{runnerup_label}**.
+{agree_text}
+
+The selected specification advances to forecast evaluation, the regime
+classifier and the risk summary, which use its full-sample fit. AIC
+comparisons are valid only within a table, because every model in it was
+fitted on the same scaled series, so the rescaling constant cancels. The
+delta_aic column is each model's AIC distance from the leader, and by the
+Burnham and Anderson guideline a distance above 10 means essentially no
+support for the trailing model.
 
 In-sample fit does not establish forecasting ability. That question belongs
 to the next section, which evaluates the winning specification against both
 benchmarks on data none of them has seen.
 """))
+
 ```
 
 
@@ -2143,21 +2197,108 @@ benchmarks on data none of them has seen.
 </div>
 
 
+
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>log_likelihood</th>
+      <th>aic</th>
+      <th>bic</th>
+      <th>n_params</th>
+      <th>converged</th>
+      <th>delta_aic</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>GJR-GARCH(1,1,1) — skewed Student's t</th>
+      <td>-8140.844765</td>
+      <td>16295.689530</td>
+      <td>16342.803231</td>
+      <td>7</td>
+      <td>True</td>
+      <td>0.000000</td>
+    </tr>
+    <tr>
+      <th>GJR-GARCH(1,1,1) — Student's t</th>
+      <td>-8176.419925</td>
+      <td>16364.839850</td>
+      <td>16405.223023</td>
+      <td>6</td>
+      <td>True</td>
+      <td>69.150320</td>
+    </tr>
+    <tr>
+      <th>GARCH(1,1) — Student's t</th>
+      <td>-8281.133791</td>
+      <td>16572.267582</td>
+      <td>16605.920226</td>
+      <td>5</td>
+      <td>True</td>
+      <td>276.578053</td>
+    </tr>
+    <tr>
+      <th>GARCH(1,1) — Normal</th>
+      <td>-8425.482963</td>
+      <td>16858.965926</td>
+      <td>16885.888042</td>
+      <td>4</td>
+      <td>True</td>
+      <td>563.276397</td>
+    </tr>
+    <tr>
+      <th>ARCH(1) — Normal</th>
+      <td>-9487.413185</td>
+      <td>18980.826370</td>
+      <td>19001.017957</td>
+      <td>3</td>
+      <td>True</td>
+      <td>2685.136841</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+
+    Selection sample: 6,189 days, 2001-02-13 to 2025-09-24
     Selected specification: GJR-GARCH(1,1,1) — skewed Student's t
     Runner-up:              GJR-GARCH(1,1,1) — Student's t
+    Same leader on the full sample: True; same order: True
     
 
 
 
-The table ranks all 5 fits by AIC; **GJR-GARCH(1,1,1) — skewed Student's t** leads and
-advances to forecast evaluation, the regime classifier, and the risk summary,
-with **GJR-GARCH(1,1,1) — Student's t** in second place. Two caveats keep this honest. These
-are in-sample statistics computed on the same data the models were fitted to,
-and the AIC comparison is valid only because every model was fitted on the
-same scaled series, so the rescaling constant cancels. The delta columns
-restate the ranking in relative terms: delta_aic is each model's AIC distance
-from the leader, and by the Burnham and Anderson guideline a distance above
-10 means essentially no support for the trailing model.
+The first table ranks all 5 fits on the full sample of
+6,441 days. Those fits include the 252 days that the
+walk-forward test in section 6 scores, so they describe the data but are not
+used to choose. The second table refits every candidate on the first
+6,189 days (2001-02-13 to 2025-09-24), the history available
+before the test window opens, and the choice is made there: **GJR-GARCH(1,1,1) — skewed Student's t**
+leads by 69.15 AIC points over **GJR-GARCH(1,1,1) — Student's t**.
+The full-sample fits rank all 5 specifications in the same order, with the leader 74.08 points ahead, so including the test days does not change the choice.
+
+The selected specification advances to forecast evaluation, the regime
+classifier and the risk summary, which use its full-sample fit. AIC
+comparisons are valid only within a table, because every model in it was
+fitted on the same scaled series, so the rescaling constant cancels. The
+delta_aic column is each model's AIC distance from the leader, and by the
+Burnham and Anderson guideline a distance above 10 means essentially no
+support for the trailing model.
 
 In-sample fit does not establish forecasting ability. That question belongs
 to the next section, which evaluates the winning specification against both
@@ -2271,7 +2412,7 @@ def abs_return_factor(params):
                 / (np.sqrt(np.pi) * (nu_ - 1) * gamma_fn(nu_ / 2)))
     return np.sqrt(2 / np.pi)
 
-test_size = 252
+# test_size is set in section 5.6, where it also fixes the selection sample
 refit_every = 21
 n = len(returns_scaled)
 test_start = n - test_size
@@ -3023,7 +3164,7 @@ with one parameter. The distributional change from Normal to Student's t
 held fixed, isolating the value of modelling the tails honestly.
 {f"GJR-GARCH then confirmed the leverage effect: gamma = {gamma_j:.4f}, so negative shocks raise next-day variance with weight {alpha_j + gamma_j:.4f} against {alpha_j:.4e} for positive shocks of the same size. Alpha pinning at its lower bound means all shock-driven variance flows through the asymmetry channel, a boundary result flagged in section 5.5." if gamma_p < 0.05 and gamma_j > 0 else f"The GJR asymmetry term was tested and found non-significant: the unconditional skewness of {skew_nb02:.4f} does not translate into a conditional-variance asymmetry in this sample, a null result reported as found."}
 {skew_summary}
-The AIC winner, {best_label}, advanced to every downstream section.
+The AIC winner on the {n_select:,} days before the test window, {best_label}, advanced to every downstream section.
 
 Out of sample, two benchmarks were tested rather than one: persistence
 (single-lag absolute return) and EWMA (RiskMetrics λ = {ewma_lambda}), the
@@ -3078,7 +3219,7 @@ with one parameter. The distributional change from Normal to Student's t
 held fixed, isolating the value of modelling the tails honestly.
 GJR-GARCH then confirmed the leverage effect: gamma = 0.2033, so negative shocks raise next-day variance with weight 0.2033 against 0.0000e+00 for positive shocks of the same size. Alpha pinning at its lower bound means all shock-driven variance flows through the asymmetry channel, a boundary result flagged in section 5.5.
 A skewed Student's t then tested whether the shocks themselves lean to one side: lambda = -0.1496 (p = 2.34e-20), so large falls are more likely than moves of the same size in the other direction. Against the symmetric GJR fit, AIC differed by 74.08 points in favour of the skewed model.
-The AIC winner, GJR-GARCH(1,1,1) — skewed Student's t, advanced to every downstream section.
+The AIC winner on the 6,189 days before the test window, GJR-GARCH(1,1,1) — skewed Student's t, advanced to every downstream section.
 
 Out of sample, two benchmarks were tested rather than one: persistence
 (single-lag absolute return) and EWMA (RiskMetrics λ = 0.94), the
@@ -3134,6 +3275,7 @@ for name, obj in list(globals().items()):
     res_garch11_t
     res_gjr
     res_gjr_skewt
+    res_sel
     best_res
     res_refit
     res_refit_ru
@@ -3167,6 +3309,16 @@ metrics['notebook_05'] = {
     'dm_p_vs_ewma_qlike':      float(dm_p_qlike_ewma),
     'ewma_lambda':             float(ewma_lambda),
     'ewma_abs_factor':         float(ewma_abs_factor),
+    # Model selection on the days before the walk-forward test window
+    'selection_n_obs':         int(n_select),
+    'selection_start':         str(select_start),
+    'selection_end':           str(select_end),
+    'selection_aic':           {k: float(v) for k, v in comparison['aic'].items()},
+    'selection_gap_aic':       selection_gap_aic,
+    'selection_agrees_full':   bool(selection_agrees),
+    'full_sample_best_label':  full_best_label,
+    'full_sample_gap_aic':     full_gap_aic,
+    'predictions_file':        'nb05_predictions.parquet',
 }
 
 # Fitted parameters of the selected model, read from whichever specification
@@ -3199,12 +3351,23 @@ metrics['notebook_05'].update({
 
 metrics_path.write_text(json.dumps(metrics, indent=2))
 
+# Walk-forward forecasts, so later notebooks can run paired tests against
+# GARCH on the same days. Forecast columns are in raw return units.
+nb05_preds = wf[['realised_vol', 'sigma_forecast', 'abs_return_forecast',
+                 'sigma_forecast_ru', 'abs_return_forecast_ru',
+                 'persistence_forecast', 'ewma_sigma', 'ewma_forecast']].copy()
+nb05_preds.index.name = 'date'
+preds_path = Path('../data/nb05_predictions.parquet')
+nb05_preds.to_parquet(preds_path)
+print(f'Walk-forward forecasts saved to {preds_path.resolve()} ({len(nb05_preds)} rows)')
+
 print(f'Exported notebook_05 metrics to {metrics_path.resolve()}')
 for k, v in metrics['notebook_05'].items():
     print(f'  {k}: {v}')
 ```
 
-    Exported notebook_05 metrics to C:\Users\Mena\Documents\Python\sp500-market-intelligence\data\locked_metrics.json
+    Walk-forward forecasts saved to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\nb05_predictions.parquet (252 rows)
+    Exported notebook_05 metrics to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\locked_metrics.json
       best_label: GJR-GARCH(1,1,1) — skewed Student's t
       runnerup_label: GJR-GARCH(1,1,1) — Student's t
       wf_rmse_garch: 0.005236451386802539
@@ -3226,6 +3389,15 @@ for k, v in metrics['notebook_05'].items():
       dm_p_vs_ewma_qlike: 0.10586347533729468
       ewma_lambda: 0.94
       ewma_abs_factor: 0.7978845608028654
+      selection_n_obs: 6189
+      selection_start: 2001-02-13
+      selection_end: 2025-09-24
+      selection_aic: {"GJR-GARCH(1,1,1) — skewed Student's t": 16295.689529802774, "GJR-GARCH(1,1,1) — Student's t": 16364.839849935743, "GARCH(1,1) — Student's t": 16572.26758241879, 'GARCH(1,1) — Normal': 16858.965926346584, 'ARCH(1) — Normal': 18980.82637037919}
+      selection_gap_aic: 69.15032013296877
+      selection_agrees_full: True
+      full_sample_best_label: GJR-GARCH(1,1,1) — skewed Student's t
+      full_sample_gap_aic: 74.07524903303784
+      predictions_file: nb05_predictions.parquet
       garch_dist: skewt
       garch_shape: {'eta': 7.4860859169257195, 'lambda': -0.14955043971231133}
       garch_p_neg: 0.4730010391405909
