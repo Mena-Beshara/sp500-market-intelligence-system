@@ -4,7 +4,7 @@
   "forecast": {
     "sigma_daily": 0.006383685177930552,
     "sigma_annualised": 0.10133786057360013,
-    "expected_abs_move": 0.004871197163405296,
+    "expected_abs_move": 0.00489156645770279,
     "historical_percentile": 0.2448377581120944
   },
   "regime": {
@@ -38,8 +38,8 @@
     "z_score": 0.7283619783974183
   },
   "validation": {
-    "forecast_bias_share": -0.005764952599009163,
-    "mz_slope": 0.9995803124865198,
+    "forecast_bias_share": -0.008179758503308555,
+    "mz_slope": 0.9998312783890734,
     "pit_worst_coverage_gap": 0.010526315789473717,
     "var95_breach_rate": 0.05309734513274336,
     "var95_kupiec_p": 0.2586069432732452,
@@ -65,7 +65,7 @@
       },
       {
         "metric": "Forecast bias (share of mean |r|)",
-        "value": "-0.6%",
+        "value": "-0.8%",
         "band": "|bias| < 10%",
         "status": "OK"
       },

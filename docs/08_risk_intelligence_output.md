@@ -54,10 +54,10 @@ for nb_key in sorted(metrics.keys()):
       notebook_01: 36 fields
       notebook_02: 7 fields
       notebook_04: 3 fields
-      notebook_05: 40 fields
+      notebook_05: 47 fields
       notebook_06: 71 fields
       notebook_07: 27 fields
-      notebook_08: 28 fields
+      notebook_08: 32 fields
     
 
 
@@ -347,10 +347,14 @@ alpha = gjr_res.params['alpha[1]']
 gamma = gjr_res.params['gamma[1]']
 beta = gjr_res.params['beta[1]']
 
-# The GJR term is active on a share of days equal to P(Z < 0): one half under
-# a symmetric distribution, the fitted value under a skewed one.
+# P(Z < 0), how often surprises are negative, is kept for reference. The GJR
+# term adds gamma * Z^2 on those days, so its average weight is E[Z^2; Z < 0],
+# the second lower partial moment at zero: how big the negative surprises are,
+# not only how often they happen. One half under a symmetric distribution.
 p_neg = float(dist.cdf(np.array([0.0]), shape_values)[0])
-persistence = alpha + beta + gamma * p_neg
+gjr_weight = float(dist.partial_moment(2, 0.0, shape_values))
+persistence = alpha + beta + gamma * gjr_weight
+half_life = np.log(0.5) / np.log(persistence)
 
 # Same returns and specification as NB05's production fit, so every exported
 # value must agree with notebook_05 within 1e-4. The shape parameters may also
@@ -365,6 +369,7 @@ pairs = {
     'gamma': (gamma, nb05['garch_gamma']),
     'beta': (beta, nb05['garch_beta']),
     'P(Z < 0)': (p_neg, nb05['garch_p_neg']),
+    'GJR weight': (gjr_weight, nb05['garch_gjr_weight']),
     'persistence': (persistence, nb05['garch_persistence']),
     **{name: (gjr_res.params[name], nb05['garch_shape'][name]) for name in shape_names},
 }
@@ -389,7 +394,10 @@ print(f'  beta:        {beta:.4f}')
 for name, value in zip(shape_names, shape_values):
     print(f'  {name + ":":12s} {value:.4f}')
 print(f'  P(Z < 0):    {p_neg:.4f}')
-print(f'  persistence: {persistence:.4f}')
+print(f'  GJR weight:  {gjr_weight:.4f}  (E[Z^2; Z < 0])')
+print(f'  persistence: {persistence:.5f}')
+print(f'  half-life:   {half_life:.1f} trading days (a model estimate, uncertain '
+      f'because persistence is close to 1)')
 print(f'  AIC:         {gjr_res.aic:,.1f}')
 closest = max(gaps, key=lambda name: gaps[name] / allowed[name])
 print(f'All values agree with notebook_05; closest to its tolerance: '
@@ -405,7 +413,9 @@ print(f'All values agree with notebook_05; closest to its tolerance: '
       eta:         7.4861
       lambda:      -0.1496
       P(Z < 0):    0.4730
-      persistence: 0.9789
+      GJR weight:  0.5496  (E[Z^2; Z < 0])
+      persistence: 0.99494
+      half-life:   136.6 trading days (a model estimate, uncertain because persistence is close to 1)
       AIC:         16,890.4
     All values agree with notebook_05; closest to its tolerance: mu, gap 0.00e+00 against 1.00e-04
     
@@ -419,9 +429,69 @@ print(f'All values agree with notebook_05; closest to its tolerance: '
 c_factor = float(-2 * dist.partial_moment(1, 0.0, shape_values))
 print(f'E[|z|] under the fitted {dist_name}: {c_factor:.4f}')
 
+
+def expected_abs_move(sigma, mu=mu_daily):
+    """Expected size of the return, E|mu + sigma*Z|, in raw units.
+
+    The model says a return is mu + sigma*Z, so sigma * E|Z| is exact only
+    when mu is zero. With a = mu / sigma,
+    E|mu + sigma*Z| = sigma * [a(1 - 2F(-a)) - 2 PM1(-a)], where F is the
+    fitted cdf and PM1(c) = E[Z; Z < c], the first lower partial moment at c.
+    arch evaluates PM1 one point at a time, hence the loop.
+    """
+    sig = np.atleast_1d(np.asarray(sigma, dtype=float))
+    a = mu / sig
+    cdf = np.asarray(dist.cdf(-a, shape_values), dtype=float)
+    pm1 = np.array([dist.partial_moment(1, -x, shape_values) for x in a])
+    out = sig * (a * (1 - 2 * cdf) - 2 * pm1)
+    if isinstance(sigma, pd.Series):
+        return pd.Series(out, index=sigma.index)
+    return out if np.ndim(sigma) else float(out[0])
+
 ```
 
     E[|z|] under the fitted skewed Student's t: 0.7631
+    
+
+
+```python
+# Second-way check, by simulation. The GJR weight, E|Z| and the expected move
+# above all come from arch's formulas for the fitted distribution. Here a
+# million shocks are drawn from that distribution with arch's own simulator
+# (fixed seed, so reruns match) and the same quantities are measured directly.
+# Sampling noise stays within 4 standard errors; a wrong formula, like the old
+# P(Z < 0) weight (off by about 0.08) or the old E|Z| factor (off by about
+# 0.15), misses by far more. The expected move is checked on the calmest day
+# in the sample, where the mean matters most.
+n_sim = 1_000_000
+z_sim = type(dist)(seed=20261215).simulate(shape_values)(n_sim)
+sigma_calm = float(cond_vol_daily.min())
+
+sim_checks = {
+    'GJR weight E[Z^2; Z < 0]': (np.where(z_sim < 0, z_sim ** 2, 0.0), gjr_weight),
+    'E|Z|': (np.abs(z_sim), c_factor),
+    'Expected move on the calmest day (%)': (
+        np.abs(mu_daily + sigma_calm * z_sim) * 100,
+        expected_abs_move(sigma_calm) * 100),
+}
+sim_results = {}
+for name, (draws, formula) in sim_checks.items():
+    sim_value = float(draws.mean())
+    tol = 4 * float(draws.std(ddof=1)) / np.sqrt(n_sim)
+    gap = abs(sim_value - formula)
+    print(f'{name:38s} formula {formula:.5f}  simulated {sim_value:.5f}  '
+          f'gap {gap:.5f}  (allowed {tol:.5f})')
+    assert tol < 0.02 * abs(formula), f'{name}: too few draws for a useful check'
+    assert gap <= tol, f'{name}: simulation disagrees with the formula'
+    sim_results[name] = {'formula': float(formula), 'simulated': sim_value,
+                         'allowed_gap': tol}
+print('All three agree with the formulas within sampling noise.')
+```
+
+    GJR weight E[Z^2; Z < 0]               formula 0.54956  simulated 0.54899  gap 0.00057  (allowed 0.00693)
+    E|Z|                                   formula 0.76307  simulated 0.76284  gap 0.00023  (allowed 0.00258)
+    Expected move on the calmest day (%)   formula 0.32645  simulated 0.32633  gap 0.00012  (allowed 0.00109)
+    All three agree with the formulas within sampling noise.
     
 
 ## 4. Forecast calibration
@@ -442,17 +512,23 @@ a rolling error series showing where in history the model struggled.
 
 
 
-The comparison uses the expected absolute return, c × sigma, as the point
+The comparison uses the expected absolute return as the point forecast
 
-forecast rather than sigma directly. Sigma is the conditional standard
+rather than sigma directly. The model says a return is mu + sigma × Z, so the
+
+forecast is the expected size of mu + sigma × Z under the fitted
+
+distribution; with the mean at zero it would be c × sigma, where c = E|Z|. Sigma is the conditional standard
 
 deviation, not the expectation of |return|; comparing sigma against |return|
 
 would report a spurious overestimation bias that is only the gap between a
 
-standard deviation and a mean absolute value. Using c × sigma makes the
+standard deviation and a mean absolute value. Using the expected absolute
 
-forecast and the realisation the same quantity.
+return makes the forecast and the realisation the same quantity. (Corrected
+
+December 2026: this check used c × sigma, leaving out the mean.)
 
 
 
@@ -486,17 +562,23 @@ a rolling error series showing where in history the model struggled.
 
 
 
-The comparison uses the expected absolute return, c × sigma, as the point
+The comparison uses the expected absolute return as the point forecast
 
-forecast rather than sigma directly. Sigma is the conditional standard
+rather than sigma directly. The model says a return is mu + sigma × Z, so the
+
+forecast is the expected size of mu + sigma × Z under the fitted
+
+distribution; with the mean at zero it would be c × sigma, where c = E|Z|. Sigma is the conditional standard
 
 deviation, not the expectation of |return|; comparing sigma against |return|
 
 would report a spurious overestimation bias that is only the gap between a
 
-standard deviation and a mean absolute value. Using c × sigma makes the
+standard deviation and a mean absolute value. Using the expected absolute
 
-forecast and the realisation the same quantity.
+return makes the forecast and the realisation the same quantity. (Corrected
+
+December 2026: this check used c × sigma, leaving out the mean.)
 
 
 
@@ -520,7 +602,7 @@ Notebook 05.
 
 ```python
 # Point forecast of |return| and realised |return|
-forecast_abs = cond_vol_daily * c_factor
+forecast_abs = expected_abs_move(cond_vol_daily)
 realised_abs = returns.abs()
 
 forecast_error = realised_abs - forecast_abs
@@ -538,9 +620,9 @@ print(f'  as a share of mean |return|:             {bias_share:+.2%}')
 print(f'Mincer-Zarnowitz: slope = {mz_slope:.3f}, intercept = {mz_intercept:.6f}, R² = {mz_r2:.3f}')
 ```
 
-    Mean forecast error (realised - forecast): -0.000046
-      as a share of mean |return|:             -0.58%
-    Mincer-Zarnowitz: slope = 1.000, intercept = -0.000042, R² = 0.309
+    Mean forecast error (realised - forecast): -0.000065
+      as a share of mean |return|:             -0.82%
+    Mincer-Zarnowitz: slope = 1.000, intercept = -0.000063, R² = 0.309
     
 
 
@@ -658,9 +740,9 @@ the pattern a risk manager should expect from any GARCH-family system.
 
 
 
-Over the full sample the mean forecast error is -0.000046, which is
+Over the full sample the mean forecast error is -0.000065, which is
 
-0.6% of the average absolute return —
+0.8% of the average absolute return —
 
 small enough to treat the forecast as unbiased for practical purposes.
 
@@ -668,7 +750,7 @@ small enough to treat the forecast as unbiased for practical purposes.
 
 The Mincer-Zarnowitz regression of realised on forecast values gives a
 
-slope of 1.000 and an intercept of -0.000042.
+slope of 1.000 and an intercept of -0.000063.
 
 A slope near one with an intercept near zero means forecast movements translate roughly one-for-one into realised movements.
 
@@ -997,7 +1079,7 @@ for regime in regime_order:
 forecast = gjr_res.forecast(horizon=1, reindex=False)
 sigma_next = np.sqrt(forecast.variance.values[-1, 0]) / 100
 sigma_next_ann = sigma_next * np.sqrt(252)
-abs_move_next = sigma_next * c_factor
+abs_move_next = expected_abs_move(sigma_next)
 
 # Classify the forecast
 regime_next = classify_regime(sigma_next_ann, q25, q75, q95)
@@ -1014,7 +1096,7 @@ print(f'  Regime:                {regime_next}')
 
     Forecast as of 2026-09-25:
       Conditional std:       0.6384% daily (10.13% annualised)
-      Expected abs move:     0.4871%
+      Expected abs move:     0.4892%
       Historical percentile: 24%
       Regime:                Calm
     
@@ -1852,7 +1934,7 @@ on it under identical walk-forward evaluation.
 
 | Next-day conditional standard deviation | 0.6384% daily (10.13% annualised) |
 
-| Expected absolute daily move | 0.4871% |
+| Expected absolute daily move | 0.4892% |
 
 | Regime | **Calm** |
 
@@ -1934,7 +2016,7 @@ The most recent return stayed inside both 1% cutoffs, so the model did not find 
 
 |---|---|
 
-| Forecast bias (share of mean abs return) | -0.6% |
+| Forecast bias (share of mean abs return) | -0.8% |
 
 | Mincer-Zarnowitz slope | 1.000 |
 
@@ -3937,7 +4019,7 @@ print(f'  overall: {overall}')
     Monitoring status:
       [OK    ] 95% VaR breach rate: 5.31% (trigger: Kupiec p > 0.05)
       [OK    ] 99% VaR breach rate: 1.06% (trigger: Kupiec p > 0.05)
-      [OK    ] Forecast bias (share of mean |r|): -0.6% (trigger: |bias| < 10%)
+      [OK    ] Forecast bias (share of mean |r|): -0.8% (trigger: |bias| < 10%)
       [OK    ] Mincer-Zarnowitz slope: 1.000 (trigger: 0.8 – 1.2)
       [OK    ] Worst coverage gap (PIT): 1.1% (trigger: gap < 3%)
       overall: OK
@@ -4031,7 +4113,7 @@ change is drift or a structural break.
 
 | 95% VaR breach rate | 5.31% | Kupiec p > 0.05 | OK |
 | 99% VaR breach rate | 1.06% | Kupiec p > 0.05 | OK |
-| Forecast bias (share of mean |r|) | -0.6% | |bias| < 10% | OK |
+| Forecast bias (share of mean |r|) | -0.8% | |bias| < 10% | OK |
 | Mincer-Zarnowitz slope | 1.000 | 0.8 – 1.2 | OK |
 | Worst coverage gap (PIT) | 1.1% | gap < 3% | OK |
 
@@ -4282,7 +4364,7 @@ thresholds of 1.0552% and 1.7227% daily.
 
 The production system was validated before being trusted. The forecast
 
-carries a bias of -0.6% of the mean absolute return and a
+carries a bias of -0.8% of the mean absolute return and a
 
 Mincer-Zarnowitz slope of 1.000. The 95% VaR breached on
 
@@ -4434,6 +4516,11 @@ metrics['notebook_08'] = {
     'garch_dist': garch_dist,
     'garch_persistence': float(persistence),
     'garch_p_neg': float(p_neg),
+    'garch_gjr_weight': float(gjr_weight),
+    'garch_half_life': float(half_life),
+    'ez_factor': float(c_factor),
+    'abs_move_next': float(abs_move_next),
+    'simulation_check': sim_results,
     'sigma_next_daily': float(sigma_next),
     'sigma_next_ann': float(sigma_next_ann),
     'regime_next': regime_next,
@@ -4473,17 +4560,22 @@ for k, v in metrics['notebook_08'].items():
       as_of: 2026-09-25
       model: GJR-GARCH(1,1,1) with skewed Student's t
       garch_dist: skewt
-      garch_persistence: 0.978945261996311
+      garch_persistence: 0.9949377365028296
       garch_p_neg: 0.4730010391405909
+      garch_gjr_weight: 0.5495623259593212
+      garch_half_life: 136.57749149310976
+      ez_factor: 0.7630697673259051
+      abs_move_next: 0.00489156645770279
+      simulation_check: {'GJR weight E[Z^2; Z < 0]': {'formula': 0.5495623259593212, 'simulated': 0.5489897951900717, 'allowed_gap': np.float64(0.00693271299382208)}, 'E|Z|': {'formula': 0.7630697673259051, 'simulated': 0.7628441671307673, 'allowed_gap': np.float64(0.0025828032334200657)}, 'Expected move on the calmest day (%)': {'formula': 0.32645139505817006, 'simulated': 0.3263336341230639, 'allowed_gap': np.float64(0.0010919396241570647)}}
       sigma_next_daily: 0.006383685177930552
       sigma_next_ann: 0.10133786057360013
       regime_next: Calm
       vol_percentile: 0.2448377581120944
       var_95_daily: 0.010551617343714181
       var_99_daily: 0.01722716940963915
-      forecast_bias_share: -0.005764952599009163
-      mz_slope: 0.9995803124865198
-      mz_r2: 0.309441865678798
+      forecast_bias_share: -0.008179758503308555
+      mz_slope: 0.9998312783890734
+      mz_r2: 0.3094428312618119
       var95_breach_rate: 0.05309734513274336
       var95_kupiec_p: 0.2586069432732452
       var99_breach_rate: 0.01055736686849868
