@@ -492,7 +492,7 @@ print('All three agree with the formulas within sampling noise.')
     E|Z|                                   formula 0.76307  simulated 0.76284  gap 0.00023  (allowed 0.00258)
     Expected move on the calmest day (%)   formula 0.32645  simulated 0.32633  gap 0.00012  (allowed 0.00109)
     All three agree with the formulas within sampling noise.
-    
+
 
 ## 4. Forecast calibration
 

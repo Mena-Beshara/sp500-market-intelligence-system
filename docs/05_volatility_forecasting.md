@@ -1298,7 +1298,7 @@ print(res_garch11_t.summary())
     
     Covariance estimator: robust
 
-    
+
     
 
 
@@ -2880,7 +2880,7 @@ print(f'Better than EWMA by:          {improvement_vs_ewma:.4f}% -> {improvement
     GARCH RMSE, mean included:    0.00523686
     Better than persistence by:   30.7511% -> 30.7458% (DM p 3.589e-08 -> 3.684e-08)
     Better than EWMA by:          2.4199% -> 2.4124% (DM p 0.0770 -> 0.0790)
-    
+
 
 
 ```python
@@ -3442,7 +3442,7 @@ for k, v in metrics['notebook_05'].items():
 ```
 
     Walk-forward forecasts saved to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\nb05_predictions.parquet (252 rows)
-    
+
 
     Exported notebook_05 metrics to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\locked_metrics.json
       best_label: GJR-GARCH(1,1,1) — skewed Student's t
