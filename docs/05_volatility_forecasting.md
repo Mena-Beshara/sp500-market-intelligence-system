@@ -793,8 +793,8 @@ print(res_arch1.summary())
     Distribution:                  Normal   AIC:                           19630.3
     Method:            Maximum Likelihood   BIC:                           19650.6
                                             No. Observations:                 6441
-    Date:                Sat, Dec 12 2026   Df Residuals:                     6440
-    Time:                        12:09:10   Df Model:                            1
+    Date:                Tue, Dec 15 2026   Df Residuals:                     6440
+    Time:                        12:15:14   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1011,8 +1011,8 @@ print(res_garch11.summary())
     Distribution:                  Normal   AIC:                           17487.0
     Method:            Maximum Likelihood   BIC:                           17514.1
                                             No. Observations:                 6441
-    Date:                Sat, Dec 12 2026   Df Residuals:                     6440
-    Time:                        12:09:11   Df Model:                            1
+    Date:                Tue, Dec 15 2026   Df Residuals:                     6440
+    Time:                        12:15:15   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1275,8 +1275,8 @@ print(res_garch11_t.summary())
     Distribution:      Standardized Student's t   AIC:                           17180.7
     Method:                  Maximum Likelihood   BIC:                           17214.5
                                                   No. Observations:                 6441
-    Date:                      Sat, Dec 12 2026   Df Residuals:                     6440
-    Time:                              12:09:11   Df Model:                            1
+    Date:                      Tue, Dec 15 2026   Df Residuals:                     6440
+    Time:                              12:15:15   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1297,6 +1297,8 @@ print(res_garch11_t.summary())
     ========================================================================
     
     Covariance estimator: robust
+
+
     
 
 
@@ -1611,8 +1613,8 @@ print(res_gjr.summary())
     Distribution:      Standardized Student's t   AIC:                           16964.5
     Method:                  Maximum Likelihood   BIC:                           17005.1
                                                   No. Observations:                 6441
-    Date:                      Sat, Dec 12 2026   Df Residuals:                     6440
-    Time:                              12:09:11   Df Model:                            1
+    Date:                      Tue, Dec 15 2026   Df Residuals:                     6440
+    Time:                              12:15:15   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -1831,9 +1833,19 @@ VaR backtest rejected the symmetric specification at both levels, so it
 enters the same AIC comparison as every other specification rather than
 replacing the incumbent by hand.
 
-One accounting change follows. Under a skewed distribution, the GJR
-indicator is active on a share of days equal to P(Z < 0), which need not be
-one half, so persistence becomes alpha + gamma·P(Z < 0) + beta.
+One accounting change follows. The GJR term adds gamma·Z² on days when
+the surprise Z is negative, so its average contribution depends on how big
+the negative surprises are, not only on how often they happen. Its weight is
+E[Z²; Z < 0], the average of Z² counting positive surprises as zero (the
+second lower partial moment at zero). That is one half under a symmetric
+distribution, but not under a skewed one, so persistence becomes
+alpha + gamma·E[Z²; Z < 0] + beta.
+
+*Corrected December 2026.* An earlier version weighted gamma by P(Z < 0),
+how often surprises are negative rather than how big they are. Under the
+skewed fit that gave a persistence of 0.9789 instead of 0.9949. Forecasts,
+the walk-forward results and the VaR were not affected: arch runs the fitted
+model itself, and persistence is only a summary of it.
 
 
 ```python
@@ -1885,8 +1897,8 @@ print(res_gjr_skewt.summary())
     Distribution:      Standardized Skew Student's t   AIC:                           16890.4
     Method:                       Maximum Likelihood   BIC:                           16937.8
                                                        No. Observations:                 6441
-    Date:                           Sat, Dec 12 2026   Df Residuals:                     6440
-    Time:                                   12:09:12   Df Model:                            1
+    Date:                           Tue, Dec 15 2026   Df Residuals:                     6440
+    Time:                                   12:15:15   Df Model:                            1
                                      Mean Model                                 
     ============================================================================
                      coef    std err          t      P>|t|      95.0% Conf. Int.
@@ -2412,6 +2424,21 @@ def abs_return_factor(params):
                 / (np.sqrt(np.pi) * (nu_ - 1) * gamma_fn(nu_ / 2)))
     return np.sqrt(2 / np.pi)
 
+
+def abs_return_with_mean(sigma, mu, dist_, shape):
+    """E|mu + sigma*Z|, the expected size of the return with the mean included.
+
+    Side check only (added December 2026): the headline forecast is
+    sigma * E|Z|, which treats tomorrow's mean return as zero. With
+    a = mu / sigma, E|mu + sigma*Z| = sigma * [a(1 - 2F(-a)) - 2 PM1(-a)],
+    where F is the fitted cdf and PM1(c) = E[Z; Z < c], the first lower
+    partial moment at c. With mu = 0 this is sigma * E|Z|.
+    """
+    a = mu / sigma
+    cdf = float(np.asarray(dist_.cdf(np.array([-a]), shape)).ravel()[0])
+    pm1 = float(dist_.partial_moment(1, -a, shape))
+    return sigma * (a * (1 - 2 * cdf) - 2 * pm1)
+
 # test_size is set in section 5.6, where it also fixes the selection sample
 refit_every = 21
 n = len(returns_scaled)
@@ -2435,6 +2462,9 @@ for i in range(test_size):
         res_refit = arch_model(history, **best_spec).fit(disp='off')
         params_wf = res_refit.params
         factor_wf = abs_return_factor(params_wf)
+        dist_wf = res_refit.model.distribution
+        shape_wf = np.array([params_wf[k] for k in dist_wf.parameter_names()])
+        mu_wf = params_wf['mu'] / 100
         # Refit runner-up
         res_refit_ru = arch_model(history, **runnerup_spec).fit(disp='off')
         params_ru = res_refit_ru.params
@@ -2454,6 +2484,8 @@ for i in range(test_size):
         'date': returns_scaled.index[t],
         'sigma_forecast': sigma_raw,
         'abs_return_forecast': sigma_raw * factor_wf,
+        'abs_return_forecast_with_mean': abs_return_with_mean(
+            sigma_raw, mu_wf, dist_wf, shape_wf),
         'sigma_forecast_ru': sigma_raw_ru,
         'abs_return_forecast_ru': sigma_raw_ru * factor_ru,
     })
@@ -2818,6 +2850,36 @@ For reference, scoring raw sigma against |r| gives RMSE =
 The gap between each forecaster's two rows is the unit effect the conversion
 removes, not a difference in forecasting skill.
 
+
+
+
+```python
+# ── Side check: the forecast with the model's mean included ──
+# The headline forecast above treats tomorrow's mean return as zero. The model
+# says a return is mu + sigma*Z, with mu about +0.03% a day, so this cell scores
+# the expected size of mu + sigma*Z instead. It changes nothing above: the
+# headline and the exported predictions stay as they are.
+rmse_garch_mean_wf = root_mean_squared_error(
+    wf['realised_vol'], wf['abs_return_forecast_with_mean'])
+improvement_vs_pers_mean = (rmse_pers_wf - rmse_garch_mean_wf) / rmse_pers_wf * 100
+improvement_vs_ewma_mean = (rmse_ewma_wf - rmse_garch_mean_wf) / rmse_ewma_wf * 100
+
+e_garch_mean = (wf['realised_vol'] - wf['abs_return_forecast_with_mean']).values
+dm_stat_pers_mean, dm_p_pers_mean = dm_test_nw(e_pers ** 2 - e_garch_mean ** 2)
+dm_stat_ewma_mean, dm_p_ewma_mean = dm_test_nw(e_ewma ** 2 - e_garch_mean ** 2)
+
+print(f'GARCH RMSE, mean as zero:     {rmse_garch_wf:.8f}')
+print(f'GARCH RMSE, mean included:    {rmse_garch_mean_wf:.8f}')
+print(f'Better than persistence by:   {improvement_vs_pers:.4f}% -> {improvement_vs_pers_mean:.4f}% '
+      f'(DM p {dm_p_pers:.4g} -> {dm_p_pers_mean:.4g})')
+print(f'Better than EWMA by:          {improvement_vs_ewma:.4f}% -> {improvement_vs_ewma_mean:.4f}% '
+      f'(DM p {dm_p_ewma:.4f} -> {dm_p_ewma_mean:.4f})')
+```
+
+    GARCH RMSE, mean as zero:     0.00523645
+    GARCH RMSE, mean included:    0.00523686
+    Better than persistence by:   30.7511% -> 30.7458% (DM p 3.589e-08 -> 3.684e-08)
+    Better than EWMA by:          2.4199% -> 2.4124% (DM p 0.0770 -> 0.0790)
 
 
 
@@ -3319,6 +3381,12 @@ metrics['notebook_05'] = {
     'full_sample_best_label':  full_best_label,
     'full_sample_gap_aic':     full_gap_aic,
     'predictions_file':        'nb05_predictions.parquet',
+    # Side check: the same forecasts with the model's mean included
+    'wf_rmse_garch_with_mean':          float(rmse_garch_mean_wf),
+    'improvement_rmse_pct_with_mean':   float(improvement_vs_pers_mean),
+    'improvement_vs_ewma_pct_with_mean': float(improvement_vs_ewma_mean),
+    'dm_p_vs_persistence_with_mean':    float(dm_p_pers_mean),
+    'dm_p_vs_ewma_with_mean':           float(dm_p_ewma_mean),
 }
 
 # Fitted parameters of the selected model, read from whichever specification
@@ -3330,9 +3398,14 @@ shape = [float(p[name]) for name in shape_names]
 a = sum(v for k, v in p.items() if k.startswith('alpha'))
 b = sum(v for k, v in p.items() if k.startswith('beta'))
 g = sum(v for k, v in p.items() if k.startswith('gamma'))
-# The GJR indicator is active on a share of days equal to P(Z < 0): one half
-# under a symmetric distribution, a fitted value under a skewed one.
+# P(Z < 0), how often surprises are negative, is kept for reference. The GJR
+# term adds gamma * Z^2 on those days, so its average weight is E[Z^2; Z < 0],
+# the second lower partial moment at zero: how big the negative surprises are,
+# not only how often they happen. One half under a symmetric distribution.
 p_neg = float(dist.cdf(0.0, shape)) if shape_names else 0.5
+gjr_weight = float(dist.partial_moment(2, 0.0, shape)) if shape_names else 0.5
+persistence_best = float(a + b + g * gjr_weight)
+half_life_best = float(np.log(0.5) / np.log(persistence_best))
 
 metrics['notebook_05'].update({
     'garch_dist':        best_spec['dist'],
@@ -3342,7 +3415,9 @@ metrics['notebook_05'].update({
     'garch_alpha':       float(a),
     'garch_gamma':       float(g),
     'garch_beta':        float(b),
-    'garch_persistence': float(a + b + g * p_neg),
+    'garch_gjr_weight':  gjr_weight,
+    'garch_persistence': persistence_best,
+    'garch_half_life':   half_life_best,
     'garch_nobs':        int(best_res.nobs),
     # Estimated parameters excluding the constant mean, the count Notebook 06
     # quotes when comparing model sizes.
@@ -3367,6 +3442,8 @@ for k, v in metrics['notebook_05'].items():
 ```
 
     Walk-forward forecasts saved to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\nb05_predictions.parquet (252 rows)
+
+
     Exported notebook_05 metrics to C:\Users\Mena\Claude code\projects\sp500-market-intelligence-system\data\locked_metrics.json
       best_label: GJR-GARCH(1,1,1) — skewed Student's t
       runnerup_label: GJR-GARCH(1,1,1) — Student's t
@@ -3398,6 +3475,11 @@ for k, v in metrics['notebook_05'].items():
       full_sample_best_label: GJR-GARCH(1,1,1) — skewed Student's t
       full_sample_gap_aic: 74.07524903303784
       predictions_file: nb05_predictions.parquet
+      wf_rmse_garch_with_mean: 0.005236856409437881
+      improvement_rmse_pct_with_mean: 30.745756893232958
+      improvement_vs_ewma_pct_with_mean: 2.4123738671572856
+      dm_p_vs_persistence_with_mean: 3.683687466171648e-08
+      dm_p_vs_ewma_with_mean: 0.07903122560910192
       garch_dist: skewt
       garch_shape: {'eta': 7.4860859169257195, 'lambda': -0.14955043971231133}
       garch_p_neg: 0.4730010391405909
@@ -3405,7 +3487,9 @@ for k, v in metrics['notebook_05'].items():
       garch_alpha: 0.0
       garch_gamma: 0.20888460958582072
       garch_beta: 0.8801426246017412
-      garch_persistence: 0.978945261996311
+      garch_gjr_weight: 0.5495623259593212
+      garch_persistence: 0.9949377365028296
+      garch_half_life: 136.57749149310976
       garch_nobs: 6441
       garch_n_params: 6
     

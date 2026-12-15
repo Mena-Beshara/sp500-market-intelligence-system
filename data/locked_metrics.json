@@ -88,6 +88,11 @@
     "full_sample_best_label": "GJR-GARCH(1,1,1) \u2014 skewed Student's t",
     "full_sample_gap_aic": 74.07524903303784,
     "predictions_file": "nb05_predictions.parquet",
+    "wf_rmse_garch_with_mean": 0.005236856409437881,
+    "improvement_rmse_pct_with_mean": 30.745756893232958,
+    "improvement_vs_ewma_pct_with_mean": 2.4123738671572856,
+    "dm_p_vs_persistence_with_mean": 3.683687466171648e-08,
+    "dm_p_vs_ewma_with_mean": 0.07903122560910192,
     "garch_dist": "skewt",
     "garch_shape": {
       "eta": 7.4860859169257195,
@@ -98,7 +103,9 @@
     "garch_alpha": 0.0,
     "garch_gamma": 0.20888460958582072,
     "garch_beta": 0.8801426246017412,
-    "garch_persistence": 0.978945261996311,
+    "garch_gjr_weight": 0.5495623259593212,
+    "garch_persistence": 0.9949377365028296,
+    "garch_half_life": 136.57749149310976,
     "garch_nobs": 6441,
     "garch_n_params": 6
   },
@@ -251,17 +258,38 @@
     "as_of": "2026-09-25",
     "model": "GJR-GARCH(1,1,1) with skewed Student's t",
     "garch_dist": "skewt",
-    "garch_persistence": 0.978945261996311,
+    "garch_persistence": 0.9949377365028296,
     "garch_p_neg": 0.4730010391405909,
+    "garch_gjr_weight": 0.5495623259593212,
+    "garch_half_life": 136.57749149310976,
+    "ez_factor": 0.7630697673259051,
+    "abs_move_next": 0.00489156645770279,
+    "simulation_check": {
+      "GJR weight E[Z^2; Z < 0]": {
+        "formula": 0.5495623259593212,
+        "simulated": 0.5489897951900717,
+        "allowed_gap": 0.00693271299382208
+      },
+      "E|Z|": {
+        "formula": 0.7630697673259051,
+        "simulated": 0.7628441671307673,
+        "allowed_gap": 0.0025828032334200657
+      },
+      "Expected move on the calmest day (%)": {
+        "formula": 0.32645139505817006,
+        "simulated": 0.3263336341230639,
+        "allowed_gap": 0.0010919396241570647
+      }
+    },
     "sigma_next_daily": 0.006383685177930552,
     "sigma_next_ann": 0.10133786057360013,
     "regime_next": "Calm",
     "vol_percentile": 0.2448377581120944,
     "var_95_daily": 0.010551617343714181,
     "var_99_daily": 0.01722716940963915,
-    "forecast_bias_share": -0.005764952599009163,
-    "mz_slope": 0.9995803124865198,
-    "mz_r2": 0.309441865678798,
+    "forecast_bias_share": -0.008179758503308555,
+    "mz_slope": 0.9998312783890734,
+    "mz_r2": 0.3094428312618119,
     "var95_breach_rate": 0.05309734513274336,
     "var95_kupiec_p": 0.2586069432732452,
     "var99_breach_rate": 0.01055736686849868,
